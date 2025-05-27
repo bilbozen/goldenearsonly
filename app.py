@@ -13,6 +13,9 @@ BITRATES = ['64k', '128k', '320k']
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
+port = int(os.environ.get("PORT", 8050))  # Render définit PORT, fallback en local
+
+
 import uuid
 
 def random_filename(extension):
@@ -84,4 +87,4 @@ def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run_server(host="0.0.0.0", port=port)
