@@ -60,9 +60,9 @@ def processing():
     # original_path = os.path.join(app.config['UPLOAD_FOLDER'], original_encoded)
     # audio.export(original_path, format="mp3", bitrate="320k")
 
-    original_id = uuid.uuid4().hex
-    mapping[original_id] = original_encoded
-    session['original'] = original_id
+    # original_id = uuid.uuid4().hex
+    # mapping[original_id] = original_encoded
+    # session['original'] = original_id
 
     # Dégradations
     for br in BITRATES:
