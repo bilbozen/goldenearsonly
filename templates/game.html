@@ -5,14 +5,15 @@
       <audio controls class="w-100 mb-3" controlsList="nodownload">
         <source src="{{ url_for('serve_audio', file_id=file_id) }}" type="audio/mpeg">
       </audio>
-      <a href="{{ url_for('check', filename=file_id) }}" class="btn btn-outline-primary">Choisir ce fichier</a>
+      <div class="text-muted">
+        Qualité : {{ mapping[file_id].bitrate }}
+      </div>
     </div>
   </div>
 </div>
 {% endfor %}
 
 <script>
-  // Empêche plusieurs audio de jouer en même temps
   const audios = document.querySelectorAll('audio');
   audios.forEach(audio => {
     audio.addEventListener('play', () => {

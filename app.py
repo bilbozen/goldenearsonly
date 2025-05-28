@@ -67,7 +67,7 @@ def processing():
         fname = random_filename("mp3")
         audio.export(os.path.join(app.config['UPLOAD_FOLDER'], fname), format="mp3", bitrate=br)
         fid = uuid.uuid4().hex
-        mapping[fid] = fname
+        mapping[fid] = {"filename": fname, "bitrate": br}
 
     file_ids = list(mapping.keys())
     random.shuffle(file_ids)
@@ -88,7 +88,7 @@ def serve_audio(file_id):
 @app.route("/game")
 def game():
     files = session.get('files', [])
-    return render_template("game.html", files=files)
+    return render_template("game.html", files=files, mapping=mapping)
 
 @app.route("/check/<filename>")
 def check(filename):
