@@ -3,7 +3,6 @@ import random
 from flask import Flask, request, render_template, send_from_directory, redirect, url_for, session
 from pydub import AudioSegment
 from werkzeug.utils import secure_filename
-from keep_alive import keep_alive
 
 app = Flask(__name__)
 app.secret_key = "supersecret"
@@ -87,10 +86,9 @@ def check(filename):
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
-keep_alive()
-# @app.route('/ping')
-# def ping():
-#     return 'pong', 200
+@app.route('/ping')
+def ping():
+    return 'pong', 200
 
 if __name__ == "__main__":
     
