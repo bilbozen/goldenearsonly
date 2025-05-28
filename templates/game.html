@@ -29,13 +29,13 @@
     });
   });
 
-  // Quand on clique sur "Choisir ce fichier"
+  // Quand on clique sur un bouton "Choisir ce fichier"
   document.querySelectorAll('.choose-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const container = e.target.parentElement;
-      e.target.style.display = 'none';  // Cache le bouton
-      const qualityDiv = container.querySelector('.quality-text');
-      qualityDiv.style.display = 'block';  // Montre la qualité
+    btn.addEventListener('click', () => {
+      // Cache tous les boutons
+      document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
+      // Affiche toutes les qualités
+      document.querySelectorAll('.quality-text').forEach(q => q.style.display = 'block');
     });
   });
 </script>

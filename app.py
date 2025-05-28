@@ -59,7 +59,7 @@ def processing():
     audio.export(original_path, format="wav")
 
     original_id = uuid.uuid4().hex
-    mapping[original_id] = original_encoded
+    mapping[original_id] = {"filename": original_encoded,  "bitrate": 'wav'}
     session['original'] = original_id
 
     # Dégradations
