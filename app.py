@@ -80,7 +80,6 @@ def processing():
 @app.route("/audio/<file_id>")
 def serve_audio(file_id):
     mapping = session.get('mapping', {})
-    filename = mapping.get(file_id)
     file_info = mapping.get(file_id)
     if file_info:
         filename = file_info["filename"]

@@ -19,7 +19,7 @@
 {% endfor %}
 
 <script>
-  // Empêche plusieurs audio de jouer en même temps
+  // Empêche plusieurs audio de jouer en même temps (optionnel)
   const audios = document.querySelectorAll('audio');
   audios.forEach(audio => {
     audio.addEventListener('play', () => {
@@ -29,12 +29,9 @@
     });
   });
 
-  // Quand on clique sur un bouton "Choisir ce fichier"
   document.querySelectorAll('.choose-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      // Cache tous les boutons
       document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
-      // Affiche toutes les qualités
       document.querySelectorAll('.quality-text').forEach(q => q.style.display = 'block');
     });
   });
