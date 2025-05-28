@@ -21,6 +21,19 @@
 {% endfor %}
 
 <script>
+  // Empêche plusieurs lecteurs audio de jouer simultanément
+  const audios = document.querySelectorAll('audio');
+  audios.forEach(audio => {
+    audio.addEventListener('play', () => {
+      audios.forEach(otherAudio => {
+        if (otherAudio !== audio) {
+          otherAudio.pause();
+        }
+      });
+    });
+  });
+
+  // Gestion du clic sur "Choisir ce fichier"
   document.querySelectorAll('.choose-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       // Cache tous les boutons "Choisir ce fichier"
