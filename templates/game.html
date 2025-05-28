@@ -1,21 +1,25 @@
 {% for file_id in files %}
-<div class="col-md-4">
-  <div class="card shadow-sm">
-    <div class="card-body">
-      <audio controls class="w-100 mb-3" controlsList="nodownload">
-        <source src="{{ url_for('serve_audio', file_id=file_id) }}" type="audio/mpeg">
-      </audio>
+  {% set ext = mapping[file_id].filename.rsplit('.', 1)[1].lower() %}
+  <div class="col-md-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <audio controls class="w-100 mb-3" controlsList="nodownload">
+          <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                  type="{{ 'audio/wav' if ext == 'wav' else 'audio/mpeg' }}">
+        </audio>
 
-      <button class="btn btn-outline-primary choose-btn" data-fileid="{{ file_id }}">
-        Choisir ce fichier
-      </button>
-      
-      <div class="quality-text text-muted" style="display:none;">
-        Qualité : {{ mapping[file_id].bitrate }}
+        <button class="btn btn-outline-primary choose-btn" data-fileid="{{ file_id }}">
+          Choisir ce fichier
+        </button>
+
+        <div class="quality-text text-muted" style="display:none;">
+          Qualité : {{ mapping[file_id].bitrate }}
+        </div>
       </div>
     </div>
   </div>
-</div>
+{% endfor %}
+
 {% endfor %}
 
 <script>
