@@ -80,8 +80,9 @@ def processing():
 @app.route("/audio/<file_id>")
 def serve_audio(file_id):
     mapping = session.get('mapping', {})
-    filename = mapping.get(file_id)
-    if filename:
+    fileinfo  = mapping.get(file_id)
+    if fileinfo :
+        filename = fileinfo["filename"]
         return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
     return "Fichier introuvable", 404
 
