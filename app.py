@@ -1,7 +1,8 @@
 import os
 import random
 import uuid
-from flask import Flask, request, render_template, send_from_directory, redirect, url_for, session
+from flask import Flask, request, render_template, send_from_directory, redirect, url_for, session, send_file
+
 from pydub import AudioSegment
 from werkzeug.utils import secure_filename
 
@@ -79,13 +80,17 @@ def processing():
 
     return redirect(url_for('game'))
 
-@app.route("/audio/<file_id>")
-def serve_audio(file_id):
+@app.route("/stream/<file_id>")
+def stream_audio(file_id):
     mapping = session.get('mapping', {})
     filename = mapping.get(file_id)
-    if filename:
-        return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
-    return "Fichier introuvable", 404
+    if not filename:
+        return "Fichier introuvable", 404
+
+    path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+
+    # Envoie en streaming sans Content-Disposition
+    return send_file(path, mimetype='audio/mpeg', as_attachment=False)
 
 @app.route("/game")
 def game():
