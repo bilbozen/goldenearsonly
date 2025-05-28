@@ -9,7 +9,7 @@ app = Flask(__name__)
 app.secret_key = "supersecret"
 UPLOAD_FOLDER = "static/uploads"
 ALLOWED_EXTENSIONS = {'wav', 'flac', 'aiff'}
-BITRATES = ['128k', '320k']
+BITRATES = ['64k', '128k', '320k']
 
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -44,25 +44,23 @@ def processing():
 
     audio = AudioSegment.from_file(raw_path)
     duration_ms = len(audio)
-    segment_duration = 20 * 1000  # 20 secondes en ms
+    segment_duration = 20 * 1000
 
     if duration_ms > segment_duration:
         start = random.randint(0, duration_ms - segment_duration)
         audio = audio[start:start + segment_duration]
-    else:
-        # Si le fichier est trop court, on garde tout
-        audio = audio
+    # sinon on garde tout (le fichier fait moins de 20s)
 
     mapping = {}  # ID aléatoire → vrai fichier
 
-    # # Original encodé en 320k mp3
-    # original_encoded = random_filename("mp3")
-    # original_path = os.path.join(app.config['UPLOAD_FOLDER'], original_encoded)
-    # audio.export(original_path, format="mp3", bitrate="320k")
+    # Original encodé en 320k mp3
+    original_encoded = random_filename("wav")
+    original_path = os.path.join(app.config['UPLOAD_FOLDER'], original_encoded)
+    audio.export(original_path, format="wav")
 
-    # original_id = uuid.uuid4().hex
-    # mapping[original_id] = original_encoded
-    # session['original'] = original_id
+    original_id = uuid.uuid4().hex
+    mapping[original_id] = original_encoded
+    session['original'] = original_id
 
     # Dégradations
     for br in BITRATES:
