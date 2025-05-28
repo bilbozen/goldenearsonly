@@ -88,6 +88,7 @@ def serve_audio(file_id):
 @app.route("/game")
 def game():
     files = session.get('files', [])
+    mapping = session.get('mapping', {})
     return render_template("game.html", files=files, mapping=mapping)
 
 @app.route("/check/<filename>")
