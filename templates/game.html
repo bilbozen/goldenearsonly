@@ -1,20 +1,48 @@
+<style>
+  .audio-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .quality-text {
+    min-width: 80px;
+  }
+  /* Style par défaut neutre */
+  audio {
+    background-color: transparent;
+    border-radius: 5px;
+  }
+  /* Lecteur sélectionné en vert */
+  audio.selected-wav {
+    background-color: #d4edda; /* vert clair */
+  }
+  /* Lecteurs non sélectionnés en rouge */
+  audio.not-selected {
+    background-color: #f8d7da; /* rouge clair */
+  }
+</style>
+
 {% for file_id in files %}
 <div class="col-md-4">
   <div class="card shadow-sm">
     <div class="card-body">
       {% set file = mapping[file_id] %}
-      <audio controls class="w-100 mb-3" controlsList="nodownload">
-        <source src="{{ url_for('serve_audio', file_id=file_id) }}"
-                type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
-      </audio>
+      <div class="audio-container">
+        <audio controls controlsList="nodownload"
+               class="w-100"
+               data-fileid="{{ file_id }}">
+          <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                  type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+        </audio>
+
+        <div class="quality-text text-muted" style="display:none;">
+          Qualité : {{ file.bitrate }}
+        </div>
+      </div>
 
       <button class="btn btn-outline-primary choose-btn" data-fileid="{{ file_id }}">
         Choisir ce fichier
       </button>
-
-      <div class="quality-text text-muted" style="display:none;">
-        Qualité : {{ file.bitrate }}
-      </div>
     </div>
   </div>
 </div>
@@ -33,13 +61,28 @@
     });
   });
 
-  // Gestion du clic sur "Choisir ce fichier"
+  // Quand on clique sur un bouton "Choisir ce fichier"
   document.querySelectorAll('.choose-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       // Cache tous les boutons "Choisir ce fichier"
       document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
       // Affiche toutes les qualités
       document.querySelectorAll('.quality-text').forEach(q => q.style.display = 'block');
+
+      const chosenId = btn.getAttribute('data-fileid');
+
+      audios.forEach(audio => {
+        const fileId = audio.getAttribute('data-fileid');
+        const isWav = audio.querySelector('source').getAttribute('type') === 'audio/wav';
+
+        if (fileId === chosenId && isWav) {
+          audio.classList.add('selected-wav');
+          audio.classList.remove('not-selected');
+        } else {
+          audio.classList.remove('selected-wav');
+          audio.classList.add('not-selected');
+        }
+      });
     });
   });
 </script>
