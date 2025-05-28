@@ -43,7 +43,15 @@ def processing():
         return "Erreur : fichier introuvable"
 
     audio = AudioSegment.from_file(raw_path)
-    audio = audio[:20 * 1000]  # Garde seulement les 20 premières secondes
+    duration_ms = len(audio)
+    segment_duration = 20 * 1000  # 20 secondes en ms
+
+    if duration_ms > segment_duration:
+        start = random.randint(0, duration_ms - segment_duration)
+        audio = audio[start:start + segment_duration]
+    else:
+        # Si le fichier est trop court, on garde tout
+        audio = audio
 
     mapping = {}  # ID aléatoire → vrai fichier
 
