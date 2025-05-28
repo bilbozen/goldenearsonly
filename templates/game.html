@@ -5,14 +5,7 @@
       <audio controls class="w-100 mb-3" controlsList="nodownload">
         <source src="{{ url_for('serve_audio', file_id=file_id) }}" type="audio/mpeg">
       </audio>
-
-      <button class="btn btn-outline-primary choose-btn" data-fileid="{{ file_id }}">
-        Choisir ce fichier
-      </button>
-      
-      <div class="quality-text text-muted" style="display:none;">
-        Qualité : {{ mapping[file_id].bitrate }}
-      </div>
+      <a href="{{ url_for('check', filename=file_id) }}" class="btn btn-outline-primary">Choisir ce fichier</a>
     </div>
   </div>
 </div>
@@ -26,16 +19,6 @@
       audios.forEach(a => {
         if (a !== audio) a.pause();
       });
-    });
-  });
-
-  // Quand on clique sur "Choisir ce fichier"
-  document.querySelectorAll('.choose-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const container = e.target.parentElement;
-      e.target.style.display = 'none';  // Cache le bouton
-      const qualityDiv = container.querySelector('.quality-text');
-      qualityDiv.style.display = 'block';  // Montre la qualité
     });
   });
 </script>
