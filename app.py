@@ -95,7 +95,7 @@ def check(filename):
     return (
         "🎉 Bravo ! C'était le fichier original."
         if filename == session.get('original')
-        else "❌ Mauvais choix. Ce n'était pas le bon."
+        else f"❌ Mauvais choix. Ce n'était pas le bon. C'était {filename}"
     )
 
 @app.route("/static/uploads/<filename>")
