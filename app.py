@@ -43,15 +43,7 @@ def processing():
         return "Erreur : fichier introuvable"
 
     audio = AudioSegment.from_file(raw_path)
-    duration_ms = len(audio)
-    segment_duration = 20 * 1000  # 20 secondes en ms
-
-    if duration_ms > segment_duration:
-        start = random.randint(0, duration_ms - segment_duration)
-        audio = audio[start:start + segment_duration]
-    else:
-        # Si le fichier est trop court, on garde tout
-        audio = audio
+    audio = audio[:20 * 1000]  # Garde seulement les 20 premières secondes
 
     mapping = {}  # ID aléatoire → vrai fichier
 
@@ -103,7 +95,6 @@ def check(filename):
 @app.route("/static/uploads/<filename>")
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
-
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=port)

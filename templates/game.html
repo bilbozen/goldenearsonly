@@ -2,22 +2,11 @@
 <div class="col-md-4">
   <div class="card shadow-sm">
     <div class="card-body">
-      <audio controls class="w-100 mb-3 audio-player" controlsList="nodownload">
-        <source src="{{ url_for('stream_audio', file_id=file_id) }}" type="audio/mpeg">
+      <audio controls class="w-100 mb-3">
+        <source src="{{ url_for('serve_audio', file_id=file_id) }}" type="audio/mpeg">
       </audio>
       <a href="{{ url_for('check', filename=file_id) }}" class="btn btn-outline-primary">Choisir ce fichier</a>
     </div>
   </div>
 </div>
 {% endfor %}
-
-<script>
-  // Empêche plusieurs lectures en même temps
-  document.querySelectorAll('.audio-player').forEach(player => {
-    player.addEventListener('play', () => {
-      document.querySelectorAll('.audio-player').forEach(other => {
-        if (other !== player) other.pause();
-      });
-    });
-  });
-</script>
