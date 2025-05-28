@@ -59,7 +59,7 @@ def processing():
     audio.export(original_path, format="wav")
 
     original_id = uuid.uuid4().hex
-    mapping[original_id] = {"filename": original_encoded,  "bitrate": 'wav'}
+    mapping[original_id] = original_encoded
     session['original'] = original_id
 
     # Dégradations
@@ -67,7 +67,7 @@ def processing():
         fname = random_filename("mp3")
         audio.export(os.path.join(app.config['UPLOAD_FOLDER'], fname), format="mp3", bitrate=br)
         fid = uuid.uuid4().hex
-        mapping[fid] = {"filename": fname, "bitrate": br}
+        mapping[fid] = fname
 
     file_ids = list(mapping.keys())
     random.shuffle(file_ids)
@@ -80,16 +80,15 @@ def processing():
 @app.route("/audio/<file_id>")
 def serve_audio(file_id):
     mapping = session.get('mapping', {})
-    file_info = mapping.get(file_id)
-    if file_info:
-        filename = file_info["filename"]
+    filename = mapping.get(file_id)
+    if filename:
+        return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
     return "Fichier introuvable", 404
 
 @app.route("/game")
 def game():
     files = session.get('files', [])
-    mapping = session.get('mapping', {})
-    return render_template("game.html", files=files, mapping=mapping)
+    return render_template("game.html", files=files)
 
 @app.route("/check/<filename>")
 def check(filename):
