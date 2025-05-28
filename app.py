@@ -53,21 +53,21 @@ def processing():
 
     mapping = {}  # ID aléatoire → vrai fichier
 
-    # Original encodé en 320k mp3
+    # Original encodé en wav (qualité "wav")
     original_encoded = random_filename("wav")
     original_path = os.path.join(app.config['UPLOAD_FOLDER'], original_encoded)
     audio.export(original_path, format="wav")
 
     original_id = uuid.uuid4().hex
-    mapping[original_id] = original_encoded
+    mapping[original_id] = {"filename": original_encoded, "bitrate": "wav"}
     session['original'] = original_id
 
-    # Dégradations
+    # Dégradations mp3
     for br in BITRATES:
         fname = random_filename("mp3")
         audio.export(os.path.join(app.config['UPLOAD_FOLDER'], fname), format="mp3", bitrate=br)
         fid = uuid.uuid4().hex
-        mapping[fid] = fname
+        mapping[fid] = {"filename": fname, "bitrate": br}
 
     file_ids = list(mapping.keys())
     random.shuffle(file_ids)
@@ -88,14 +88,15 @@ def serve_audio(file_id):
 @app.route("/game")
 def game():
     files = session.get('files', [])
-    return render_template("game.html", files=files)
+    mapping = session.get('mapping', {})
+    return render_template("game.html", files=files, mapping=mapping)
 
 @app.route("/check/<filename>")
 def check(filename):
     return (
         "🎉 Bravo ! C'était le fichier original."
         if filename == session.get('original')
-        else f"❌ Mauvais choix. Ce n'était pas le bon. C'était {filename}"
+        else f"❌ Mauvais choix. Ce n'était pas le bon."
     )
 
 @app.route("/static/uploads/<filename>")

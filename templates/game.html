@@ -2,23 +2,31 @@
 <div class="col-md-4">
   <div class="card shadow-sm">
     <div class="card-body">
+      {% set file = mapping[file_id] %}
       <audio controls class="w-100 mb-3" controlsList="nodownload">
-        <source src="{{ url_for('serve_audio', file_id=file_id) }}" type="audio/mpeg">
+        <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
       </audio>
-      <a href="{{ url_for('check', filename=file_id) }}" class="btn btn-outline-primary">Choisir ce fichier</a>
+
+      <button class="btn btn-outline-primary choose-btn" data-fileid="{{ file_id }}">
+        Choisir ce fichier
+      </button>
+
+      <div class="quality-text text-muted" style="display:none;">
+        Qualité : {{ file.bitrate }}
+      </div>
     </div>
   </div>
 </div>
 {% endfor %}
 
 <script>
-  // Empêche plusieurs audio de jouer en même temps
-  const audios = document.querySelectorAll('audio');
-  audios.forEach(audio => {
-    audio.addEventListener('play', () => {
-      audios.forEach(a => {
-        if (a !== audio) a.pause();
-      });
+  document.querySelectorAll('.choose-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      // Cache tous les boutons "Choisir ce fichier"
+      document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
+      // Affiche toutes les qualités
+      document.querySelectorAll('.quality-text').forEach(q => q.style.display = 'block');
     });
   });
 </script>
