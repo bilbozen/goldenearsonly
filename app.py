@@ -5,6 +5,10 @@ from flask import Flask, request, render_template, send_from_directory, redirect
 from pydub import AudioSegment
 from werkzeug.utils import secure_filename
 
+import threading
+import time
+import requests
+
 app = Flask(__name__)
 app.secret_key = "supersecret"
 UPLOAD_FOLDER = "static/uploads"
@@ -103,6 +107,21 @@ def check(filename):
 @app.route("/static/uploads/<filename>")
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+
+
+def keep_awake():
+    while True:
+        try:
+            time.sleep(14 * 60)  # toutes les 14 minutes
+            url = "https://audio-game.onrender.com/"  # remplace par l'URL de ton app
+            print(f"Pinging {url} to keep awake")
+            requests.get(url)
+        except Exception as e:
+            print(f"Erreur dans keep_awake: {e}")
+
+# Lancer le keep-alive dans un thread séparé
+threading.Thread(target=keep_awake, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=port)
