@@ -111,7 +111,41 @@
       <img src="static/aurel_color2.png" alt="Logo" class="logo" />
     </div>
   </div>
+  <!-- SPINNER MASQUÉ PAR DÉFAUT -->
+  <div id="loading-spinner" class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center bg-white bg-opacity-75" style="z-index: 9999; display: none;">
+    <div class="spinner-border text-primary" role="status" style="width: 4rem; height: 4rem;">
+      <span class="visually-hidden">Chargement...</span>
+    </div>
+  </div>
+
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const form = document.querySelector("form");
+    const spinner = document.getElementById("loading-spinner");
+  
+    form.addEventListener("submit", function (e) {
+      e.preventDefault(); // Empêche la soumission normale
+      spinner.style.display = "flex"; // Affiche le spinner
+  
+      const formData = new FormData(form);
+  
+      fetch("/", {
+        method: "POST",
+        body: formData
+      }).then(response => {
+        if (response.redirected) {
+          window.location.href = response.url; // Redirection après traitement
+        } else {
+          alert("Erreur lors de l'envoi du fichier.");
+          spinner.style.display = "none";
+        }
+      }).catch(error => {
+        alert("Erreur réseau : " + error.message);
+        spinner.style.display = "none";
+      });
+    });
+  </script>
+
 </body>
 </html>
