@@ -72,11 +72,11 @@
   }
 
   audio.selected-wav {
-    background-color: #d4edda;
+    background-color: #13bb3a;
   }
 
   audio.not-selected {
-    background-color: #f8d7da;
+    background-color: #d81d2d;
   }
 
   .choose-btn {
@@ -108,6 +108,15 @@
 
   .social-icons a:hover {
     color: #0d6efd;
+  }
+  .audio-card.selected {
+    background-color: #d4edda; /* vert clair */
+    border: 2px solid #28a745;
+  }
+
+  .audio-card.not-selected {
+    background-color: #f8d7da; /* rouge clair */
+    border: 2px solid #dc3545;
   }
 </style>
 
@@ -148,38 +157,51 @@
 
 <!-- JS : interaction -->
 <script>
-  const audios = document.querySelectorAll('audio');
-  audios.forEach(audio => {
-    audio.addEventListener('play', () => {
-      audios.forEach(other => {
-        if (other !== audio) other.pause();
+  document.addEventListener('DOMContentLoaded', () => {
+    const audios = document.querySelectorAll('audio');
+
+    audios.forEach(audio => {
+      audio.addEventListener('play', () => {
+        audios.forEach(other => {
+          if (other !== audio) other.pause();
+        });
       });
     });
-  });
 
-  document.querySelectorAll('.choose-btn').forEach(button => {
-    button.addEventListener('click', () => {
-      document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
-      document.querySelectorAll('.quality-text').forEach(q => q.style.display = 'block');
+    document.querySelectorAll('.choose-btn').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
 
-      const chosenId = button.getAttribute('data-fileid');
+        const chosenId = button.getAttribute('data-fileid');
 
-      audios.forEach(audio => {
-        const fileId = audio.getAttribute('data-fileid');
-        const source = audio.querySelector('source');
-        const isWav = source && source.getAttribute('type') === 'audio/wav';
+        audios.forEach(audio => {
+          const fileId = audio.getAttribute('data-fileid');
+          const source = audio.querySelector('source');
+          const isWav = source && source.getAttribute('type') === 'audio/wav';
 
-        const quality = audio.parentElement.querySelector('.quality-text');
+          const container = audio.closest('.audio-container');
+          const quality = container.querySelector('.quality-text');
+          const card = audio.closest('.audio-card');
 
-        if (fileId === chosenId && isWav) {
-          audio.classList.add('selected-wav');
-          audio.classList.remove('not-selected');
-          if (quality) quality.style.display = 'inline';
-        } else {
+          // Afficher la qualité pour tous
+          if (quality) quality.style.display = 'block';
+
+          // Appliquer les classes visuelles
           audio.classList.remove('selected-wav');
           audio.classList.add('not-selected');
-        }
+          card.classList.remove('selected', 'not-selected');
+          card.classList.add('not-selected');
+
+          // Surligner le WAV choisi
+          if (fileId === chosenId && isWav) {
+            audio.classList.add('selected-wav');
+            audio.classList.remove('not-selected');
+            card.classList.add('selected');
+            card.classList.remove('not-selected');
+          }
+        });
       });
     });
   });
 </script>
+
