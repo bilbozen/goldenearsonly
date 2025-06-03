@@ -1,83 +1,180 @@
+<!-- Fond vidéo -->
+<video autoplay muted loop id="bg-video">
+  <source src="https://www.pexels.com/download/video/856298/" type="video/mp4">
+  Ton navigateur ne supporte pas la vidéo.
+</video>
+
+<!-- Style amélioré -->
 <style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: 'Segoe UI', sans-serif;
+    overflow: hidden;
+  }
+
+  #bg-video {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -1;
+    opacity: 0.3;
+  }
+
+  .audio-grid {
+    position: relative;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(250px, 1fr));
+    gap: 2rem;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+  }
+
+  .audio-card {
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 1rem;
+    padding: 1rem;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    transition: transform 0.2s ease;
+  }
+
+  .audio-card:hover {
+    transform: scale(1.02);
+  }
+
   .audio-container {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 1rem;
   }
+
   .quality-text {
-    min-width: 80px;
+    display: none;
+    font-weight: 500;
+    white-space: nowrap;
+    color: #333;
   }
-  /* Style par défaut neutre */
+
   audio {
+    flex-grow: 1;
+    border-radius: 0.5rem;
     background-color: transparent;
-    border-radius: 5px;
   }
-  /* Lecteur sélectionné en vert */
+
   audio.selected-wav {
-    background-color: #d4edda; /* vert clair */
+    background-color: #d4edda;
   }
-  /* Lecteurs non sélectionnés en rouge */
+
   audio.not-selected {
-    background-color: #f8d7da; /* rouge clair */
+    background-color: #f8d7da;
+  }
+
+  .choose-btn {
+    margin-top: 0.5rem;
+  }
+
+  .logo-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+  }
+
+  .logo {
+    max-width: 80px; /* réduit depuis 120px */
+    transition: transform 0.6s ease;
+    cursor: pointer;
+  }
+
+  .logo:hover {
+    transform: rotate(360deg);
+  }
+
+  .social-icons a {
+    margin: 0 10px;
+    color: #333;
+    font-size: 1.8rem;
+    transition: color 0.3s;
+  }
+
+  .social-icons a:hover {
+    color: #0d6efd;
   }
 </style>
 
-{% for file_id in files %}
-<div class="col-md-4">
-  <div class="card shadow-sm">
-    <div class="card-body">
-      {% set file = mapping[file_id] %}
-      <div class="audio-container">
-        <audio controls controlsList="nodownload"
-               class="w-100"
-               data-fileid="{{ file_id }}">
-          <source src="{{ url_for('serve_audio', file_id=file_id) }}"
-                  type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
-        </audio>
-
-        <div class="quality-text text-muted" style="display:none;">
-          Qualité : {{ file.bitrate }}
-        </div>
+<!-- Contenu principal -->
+<div class="audio-grid">
+  {% for file_id in files %}
+  <div class="audio-card">
+    {% set file = mapping[file_id] %}
+    <div class="audio-container">
+      <audio controls controlsList="nodownload" data-fileid="{{ file_id }}">
+        <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+        Votre navigateur ne supporte pas l'audio.
+      </audio>
+      <div class="quality-text">
+        🎧 {{ file.bitrate }}
       </div>
-
-      <button class="btn btn-outline-primary choose-btn" data-fileid="{{ file_id }}">
-        Choisir ce fichier
-      </button>
+    </div>
+    <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+      Choisir ce fichier
+    </button>
+  </div>
+  {% endfor %}
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+    <div class="social-icons text-center mt-3">
+      <a href="https://instagram.com/alink.wav" target="_blank"><i class="fab fa-instagram"></i></a>
+      <a href="https://open.spotify.com/artist/7op6hbVUTqh0C6Z94E2EYk" target="_blank"><i class="fab fa-spotify"></i></a>
+      <a href="https://soundcloud.com/a-linkk" target="_blank"><i class="fab fa-soundcloud"></i></a>
+      <a href="mailto:aurelien@labelaffairerecords.com" aria-label="Email"><i class="fas fa-envelope"></i></a>
     </div>
   </div>
-</div>
-{% endfor %}
 
+    <!-- Logo centré et tournant au survol -->
+  <div class="logo-container">
+    <img src="static/aurel_color2.png" alt="Logo" class="logo" />
+  </div>
+</div>
+
+<!-- JS : interaction -->
 <script>
-  // Empêche plusieurs lecteurs audio de jouer simultanément
   const audios = document.querySelectorAll('audio');
   audios.forEach(audio => {
     audio.addEventListener('play', () => {
-      audios.forEach(otherAudio => {
-        if (otherAudio !== audio) {
-          otherAudio.pause();
-        }
+      audios.forEach(other => {
+        if (other !== audio) other.pause();
       });
     });
   });
 
-  // Quand on clique sur un bouton "Choisir ce fichier"
-  document.querySelectorAll('.choose-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      // Cache tous les boutons "Choisir ce fichier"
+  document.querySelectorAll('.choose-btn').forEach(button => {
+    button.addEventListener('click', () => {
       document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
-      // Affiche toutes les qualités
       document.querySelectorAll('.quality-text').forEach(q => q.style.display = 'block');
 
-      const chosenId = btn.getAttribute('data-fileid');
+      const chosenId = button.getAttribute('data-fileid');
 
       audios.forEach(audio => {
         const fileId = audio.getAttribute('data-fileid');
-        const isWav = audio.querySelector('source').getAttribute('type') === 'audio/wav';
+        const source = audio.querySelector('source');
+        const isWav = source && source.getAttribute('type') === 'audio/wav';
+
+        const quality = audio.parentElement.querySelector('.quality-text');
 
         if (fileId === chosenId && isWav) {
           audio.classList.add('selected-wav');
           audio.classList.remove('not-selected');
+          if (quality) quality.style.display = 'inline';
         } else {
           audio.classList.remove('selected-wav');
           audio.classList.add('not-selected');
