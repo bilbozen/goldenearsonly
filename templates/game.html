@@ -25,16 +25,22 @@
     opacity: 0.3;
   }
 
+  .page-wrapper {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center; /* centre verticalement tout le contenu */
+    align-items: center;
+    padding: 2rem;
+    box-sizing: border-box;
+  }
   .audio-grid {
-    position: relative;
-    top: 50%;
-    transform: translateY(-50%);
     display: grid;
     grid-template-columns: repeat(2, minmax(250px, 1fr));
     gap: 2rem;
     justify-content: center;
-    align-items: center;
-    padding: 2rem;
+    width: 100%;
+    max-width: 800px; /* par exemple */
   }
 
   .audio-card {
@@ -118,42 +124,54 @@
     background-color: #f8d7da; /* rouge clair */
     border: 2px solid #dc3545;
   }
+  .social-section {
+    margin-top: 3rem; /* ou plus selon besoin */
+    z-index: 1; /* pour être sûr que ça soit au-dessus */
+    position: relative; /* z-index fonctionne seulement si position non statique */
+  }
 </style>
 
-<!-- Contenu principal -->
-<div class="audio-grid">
-  {% for file_id in files %}
-  <div class="audio-card">
-    {% set file = mapping[file_id] %}
-    <div class="audio-container">
-      <audio controls controlsList="nodownload" data-fileid="{{ file_id }}">
-        <source src="{{ url_for('serve_audio', file_id=file_id) }}"
-                type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
-        Votre navigateur ne supporte pas l'audio.
-      </audio>
-      <div class="quality-text">
-        🎧 {{ file.bitrate }}
+</body>
+  <div class="page-wrapper">
+    <!-- Grille des fichiers audio -->
+    <div class="audio-grid">
+      {% for file_id in files %}
+      <div class="audio-card">
+        {% set file = mapping[file_id] %}
+        <div class="audio-container">
+          <audio controls controlsList="nodownload" data-fileid="{{ file_id }}">
+            <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                    type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+            Votre navigateur ne supporte pas l'audio.
+          </audio>
+          <div class="quality-text">
+            🎧 {{ file.bitrate }}
+          </div>
+        </div>
+        <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+          Choisir ce fichier
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Icônes sociales centrées -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+    <div class="text-center mt-4 social-section">
+      <div class="social-icons">
+        <a href="https://instagram.com/alink.wav" target="_blank"><i class="fab fa-instagram"></i></a>
+        <a href="https://open.spotify.com/artist/7op6hbVUTqh0C6Z94E2EYk" target="_blank"><i class="fab fa-spotify"></i></a>
+        <a href="https://soundcloud.com/a-linkk" target="_blank"><i class="fab fa-soundcloud"></i></a>
+        <a href="mailto:aurelien@labelaffairerecords.com" aria-label="Email"><i class="fas fa-envelope"></i></a>
+      </div>
+
+      <!-- Logo centré juste en dessous -->
+      <div class="logo-container mt-3">
+        <img src="static/aurel_color2.png" alt="Logo" class="logo" />
       </div>
     </div>
-    <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-      Choisir ce fichier
-    </button>
   </div>
-  {% endfor %}
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
-    <div class="social-icons text-center mt-3">
-      <a href="https://instagram.com/alink.wav" target="_blank"><i class="fab fa-instagram"></i></a>
-      <a href="https://open.spotify.com/artist/7op6hbVUTqh0C6Z94E2EYk" target="_blank"><i class="fab fa-spotify"></i></a>
-      <a href="https://soundcloud.com/a-linkk" target="_blank"><i class="fab fa-soundcloud"></i></a>
-      <a href="mailto:aurelien@labelaffairerecords.com" aria-label="Email"><i class="fas fa-envelope"></i></a>
-    </div>
-  </div>
-
-    <!-- Logo centré et tournant au survol -->
-  <div class="logo-container">
-    <img src="static/aurel_color2.png" alt="Logo" class="logo" />
-  </div>
-</div>
+</body>
 
 <!-- JS : interaction -->
 <script>

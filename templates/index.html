@@ -95,7 +95,10 @@
       <h4 class="mb-4">Upload your own music file in high quality to test your ears !</h4>
       <form method="post" enctype="multipart/form-data" class="d-flex flex-column align-items-center gap-3">
         <input type="file" name="file" accept=".wav,.flac,.aiff" class="form-control w-75" required />
-        <button type="submit" class="btn btn-primary px-5 py-2">Send</button>
+        <button type="submit" class="btn btn-primary px-5 py-2" id="sendButton">Send</button>
+        <div class="spinner-border text-primary mt-2 d-none" role="status" id="loadingSpinner">
+          <span class="visually-hidden">Loading...</span>
+        </div>
       </form>
 
       <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
@@ -115,6 +118,16 @@
 
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    document.querySelector('form').addEventListener('submit', function () {
+      const button = document.getElementById('sendButton');
+      const spinner = document.getElementById('loadingSpinner');
+
+      button.disabled = true;
+      button.textContent = 'Uploading... (it can take a few minutes)';
+      spinner.classList.remove('d-none');
+    });
+  </script>
 
 
 </body>
