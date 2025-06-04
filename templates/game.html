@@ -6,11 +6,19 @@
 
 <!-- Style amélioré -->
 <style>
+  @font-face {
+    font-family: 'Neue Haas Grotesk';
+    src: url('/fonts/NHaasGroteskTXPro-55Rg.ttf') format('otf');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+  }
+
   body, html {
     margin: 0;
     padding: 0;
     height: 100%;
-    font-family: 'Segoe UI', sans-serif;
+    font-family: 'Neue Haas Grotesk', Arial, sans-serif;
     overflow: hidden;
   }
 
@@ -125,7 +133,7 @@
     border: 2px solid #dc3545;
   }
   .social-section {
-    margin-top: 3rem; /* ou plus selon besoin */
+    margin-top: 0rem; /* ou plus selon besoin */
     z-index: 1; /* pour être sûr que ça soit au-dessus */
     position: relative; /* z-index fonctionne seulement si position non statique */
   }
@@ -138,32 +146,201 @@
     font-size: 1.2rem;
   }
 
+  #score {
+    font-size: 2rem;
+    display: flex;
+    align-items: baseline; /* meilleure aligne verticale */
+    gap: 0.3rem; /* ajoute un petit espace entre les éléments */
+  }
+
+  .score-digit-wrapper {
+    overflow: hidden;
+    height: 2rem; /* identique à la taille de ligne */
+    width: 1ch;
+    display: inline-block;
+    position: relative;
+    line-height: 2rem;
+  }
+
+  .score-digit {
+    display: block;
+    transition: transform 0.5s ease-out;
+  }
+
+  .bottom-controls {
+    margin-top: 4rem; /* augmente ou ajuste la valeur pour descendre davantage */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .btn-nav {
+    /* background: linear-gradient(135deg, #007bff, #0056b3); */
+    color: rgb(138, 129, 129);
+    border: none;
+    padding: 0.8rem 1.6rem;
+    margin: 0 1rem;
+    border-radius: 2rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transition: background 0.3s ease, transform 0.2s ease;
+    cursor: pointer;
+    min-width: 140px;
+  }
+
+  .btn-nav:hover {
+    background: linear-gradient(135deg, #7c8557, #91a067);
+    transform: translateY(-2px);
+    color: rgb(5, 3, 3);
+  }
+
+  .btn-nav:disabled {
+    background: #ccc;
+    color: #666;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  
+
 </style>
 
 </body>
   <div class="page-wrapper">
     <!-- Grille des fichiers audio -->
-    <div class="audio-grid">
-      {% for file_id in files %}
-      <div class="audio-card">
-        {% set file = mapping[file_id] %}
-        <div class="audio-container">
-          <audio controls controlsList="nodownload" data-fileid="{{ file_id }}">
-            <source src="{{ url_for('serve_audio', file_id=file_id) }}"
-                    type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
-            Votre navigateur ne supporte pas l'audio.
-          </audio>
-          <div class="quality-text">
-            🎧 {{ file.bitrate }}
+    <!-- Plusieurs manches manuellement (test avec 2 manches de 2 fichiers) -->
+    <div id="round-label" style="
+      text-align: center; 
+      margin-bottom: 0.5rem; 
+      font-weight: 600; 
+      font-size: 3rem;
+      border: 3px solid #333;
+      padding: 0.3rem 1rem;
+      border-radius: 10px;
+      display: inline-block;
+    ">
+      Round 1
+    </div>
+    <div class="audio-grid round" data-round="0">
+      {% set file_ids = files[0] %}
+      {% for file_id in file_ids %}
+        <div class="audio-card">
+          {% set file = mapping[file_id] %}
+          <div class="audio-container">
+            <audio controls preload="none"controlsList="nodownload" data-fileid="{{ file_id }}">
+              <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                      type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+              Votre navigateur ne supporte pas l'audio.
+            </audio>
+            <div class="quality-text">🎧 {{ file.bitrate }}</div>
           </div>
+          <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+            Choisir ce fichier
+          </button>
         </div>
-        <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-          Choose this file
-        </button>
-      </div>
       {% endfor %}
     </div>
 
+    <div class="audio-grid round" data-round="1" style="display:none;">
+      {% set file_ids = files[1] %}
+      {% for file_id in file_ids %}
+        <div class="audio-card">
+          {% set file = mapping[file_id] %}
+          <div class="audio-container">
+            <audio controls preload="none"controlsList="nodownload" data-fileid="{{ file_id }}">
+              <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                      type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+              Votre navigateur ne supporte pas l'audio.
+            </audio>
+            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+          </div>
+          <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+            Choisir ce fichier
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="audio-grid round" data-round="2" style="display:none;">
+      {% set file_ids = files[2] %}
+      {% for file_id in file_ids %}
+        <div class="audio-card">
+          {% set file = mapping[file_id] %}
+          <div class="audio-container">
+            <audio controls preload="none"controlsList="nodownload" data-fileid="{{ file_id }}">
+              <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                      type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+              Votre navigateur ne supporte pas l'audio.
+            </audio>
+            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+          </div>
+          <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+            Choisir ce fichier
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="audio-grid round" data-round="3" style="display:none;">
+      {% set file_ids = files[3] %}
+      {% for file_id in file_ids %}
+        <div class="audio-card">
+          {% set file = mapping[file_id] %}
+          <div class="audio-container">
+            <audio controls preload="none"controlsList="nodownload" data-fileid="{{ file_id }}">
+              <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                      type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+              Votre navigateur ne supporte pas l'audio.
+            </audio>
+            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+          </div>
+          <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+            Choisir ce fichier
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="audio-grid round" data-round="4" style="display:none;">
+      {% set file_ids = files[4] %}
+      {% for file_id in file_ids %}
+        <div class="audio-card">
+          {% set file = mapping[file_id] %}
+          <div class="audio-container">
+            <audio controls preload="none"preload="none" controlsList="nodownload" data-fileid="{{ file_id }}">
+              <source src="{{ url_for('serve_audio', file_id=file_id) }}"
+                      type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
+              Votre navigateur ne supporte pas l'audio.
+            </audio>
+            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+          </div>
+          <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
+            Choisir ce fichier
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Navigation -->
+    <div class="bottom-controls">
+      <div class="round-navigation">
+        
+        <button id="prev-round" class="btn-nav" disabled>Précédent</button>
+        <button id="next-round" class="btn-nav">Suivant</button>
+      </div>
+      <div id="score">
+        Score :
+        <span class="score-digit-wrapper">
+          <span class="score-digit" data-digit="0">0<br>1<br>2<br>3<br>4<br>5</span>
+        </span>
+        /5
+      </div>
+    </div>
+
+
+ 
     <!-- Icônes sociales centrées -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
     <div class="text-center mt-4 social-section">
@@ -180,30 +357,96 @@
         <img src="static/aurel_color2.png" alt="Logo" class="logo" />
       </div>
     </div>
-  </div>
-</body>
-
-<!-- JS : interaction -->
+    <!-- JS Navigation -->
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    const audios = document.querySelectorAll('audio');
+    let currentRound = 0;
+    const rounds = document.querySelectorAll('.round');
+    const prevBtn = document.getElementById('prev-round');
+    const nextBtn = document.getElementById('next-round');
+    const scoreDisplay = document.getElementById('score')
+    const chosenRounds = new Set(); // stocke les rounds déjà choisis
+    let score = 0
 
-    audios.forEach(audio => {
+    function updateRounds() {
+      document.querySelectorAll('audio').forEach(audio => {
+        audio.pause();
+        audio.currentTime = 0;
+      });
+      const roundLabel = document.getElementById('round-label');
+      roundLabel.textContent = `Round ${currentRound + 1}`;
+      rounds.forEach((round, i) => {
+        const isActive = i === currentRound;
+        round.style.display = isActive ? 'grid' : 'none';
+
+        // Gérer les cartes audio dans chaque manche
+        round.querySelectorAll('.audio-card').forEach(card => {
+          const quality = card.querySelector('.quality-text');
+          const button = card.querySelector('.choose-btn');
+
+          // Afficher qualité seulement si ce round a été choisi
+          if (quality) {
+            quality.style.display = chosenRounds.has(i) ? 'block' : 'none';
+          }
+
+          // Cacher le bouton si déjà choisi dans ce round
+          if (button) {
+            button.style.display = chosenRounds.has(i) ? 'none' : 'inline-block';
+          }
+        });
+      });
+
+      prevBtn.disabled = currentRound === 0;
+      nextBtn.disabled = currentRound === rounds.length - 1;
+    }
+
+    function updateScoreDisplay() {
+      scoreDisplay.textContent = `Score : ${score}/5`;
+    }
+    function animateScoreWheel(newScore) {
+      const digitElement = document.querySelector('.score-digit');
+      digitElement.style.transform = `translateY(-${newScore * 2}rem)`; // 2rem = hauteur ligne
+    }
+
+    prevBtn?.addEventListener('click', () => {
+      if (currentRound > 0) {
+        currentRound--;
+        updateRounds();
+      }
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      if (currentRound < rounds.length - 1) {
+        currentRound++;
+        updateRounds();
+      }
+    });
+
+    // Lecture exclusive dans le round actif
+    document.querySelectorAll('audio').forEach(audio => {
       audio.addEventListener('play', () => {
-        audios.forEach(other => {
+        const activeAudios = rounds[currentRound].querySelectorAll('audio');
+        activeAudios.forEach(other => {
           if (other !== audio) other.pause();
         });
       });
     });
 
+    // Gérer le choix d'un fichier
     document.querySelectorAll('.choose-btn').forEach(button => {
       button.addEventListener('click', () => {
-        document.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
-
+        const round = rounds[currentRound];
+        const audios = round.querySelectorAll('audio');
         const chosenId = button.getAttribute('data-fileid');
 
+        // Marquer ce round comme choisi
+        chosenRounds.add(currentRound);
+
+        // Cacher tous les boutons dans ce round
+        round.querySelectorAll('.choose-btn').forEach(b => b.style.display = 'none');
+
         audios.forEach(audio => {
-          const fileId = audio.getAttribute('data-fileid');
+          const fileId = audio.getAttribute('data-fileid'); // ← définition de fileId ici
           const source = audio.querySelector('source');
           const isWav = source && source.getAttribute('type') === 'audio/wav';
 
@@ -211,25 +454,34 @@
           const quality = container.querySelector('.quality-text');
           const card = audio.closest('.audio-card');
 
-          // Afficher la qualité pour tous
           if (quality) quality.style.display = 'block';
 
-          // Appliquer les classes visuelles
           audio.classList.remove('selected-wav');
           audio.classList.add('not-selected');
           card.classList.remove('selected', 'not-selected');
           card.classList.add('not-selected');
 
-          // Surligner le WAV choisi
           if (isWav) {
             audio.classList.add('selected-wav');
             audio.classList.remove('not-selected');
             card.classList.add('selected');
             card.classList.remove('not-selected');
           }
+          if (fileId === chosenId && isWav) {
+            const previousScore = score;
+            score++;
+            animateScoreWheel(score);
+          }
         });
       });
     });
+
+    updateRounds(); // Lancer l'affichage initial
+    // updateScoreDisplay();
   });
 </script>
+
+
+
+
 

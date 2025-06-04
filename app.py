@@ -151,8 +151,16 @@ def serve_audio(file_id):
 @mesurer_temps_execution
 def game():
     files = session.get('files', [])
+    list_files = [
+        files,
+        random.sample(files, len(files)),
+        random.sample(files, len(files)),
+        random.sample(files, len(files)),
+        random.sample(files, len(files)),
+    ]
+    print(list_files)
     mapping = session.get('mapping', {})
-    return render_template("game.html", files=files, mapping=mapping)
+    return render_template("game.html", files=list_files, mapping=mapping)
 
 @app.route("/check/<filename>")
 def check(filename):
