@@ -1,7 +1,7 @@
 import os
 import random
 import uuid
-from flask import Flask, request, render_template, send_from_directory, redirect, url_for, session
+from flask import Flask, request, render_template, send_from_directory, redirect, url_for, session, jsonify
 from pydub import AudioSegment
 from werkzeug.utils import secure_filename
 import tempfile
@@ -11,6 +11,9 @@ import requests
 import subprocess
 import functools
 
+# Variable globale pour stocker la somme des scores
+total_score = 0
+total_rounds = 0
 
 def mesurer_temps_execution(func):
     @functools.wraps(func)
@@ -115,7 +118,7 @@ def processing():
     audio.export(original_path, format="wav")
 
     original_id = uuid.uuid4().hex
-    mapping[original_id] = {"filename": original_encoded, "bitrate": "wav"}
+    mapping[original_id] = {"filename": original_encoded, "bitrate": "🏆 wav 🏆"}
     session['original'] = original_id
     print("Export WAV:", time.time() - t1)
     t2 = time.time()
@@ -124,7 +127,7 @@ def processing():
         fname = random_filename("mp3")
         audio.export(os.path.join(app.config['UPLOAD_FOLDER'], fname), format="mp3", bitrate=br)
         fid = uuid.uuid4().hex
-        mapping[fid] = {"filename": fname, "bitrate": br}
+        mapping[fid] = {"filename": fname, "bitrate": f"🎧 {br}"}
 
     file_ids = list(mapping.keys())
     random.shuffle(file_ids)
@@ -158,9 +161,17 @@ def game():
         random.sample(files, len(files)),
         random.sample(files, len(files)),
     ]
-    print(list_files)
+    # print(list_files)
     mapping = session.get('mapping', {})
     return render_template("game.html", files=list_files, mapping=mapping)
+
+@app.route('/get-quality')
+def get_quality():
+    file_id = request.args.get('file_id')
+    mapping = session.get('mapping', {})
+    qualities = {file_id: file['bitrate'] for file_id, file in mapping.items()}
+    quality = qualities.get(file_id, 'Qualité inconnue')
+    return jsonify({'quality': quality})
 
 @app.route("/check/<filename>")
 def check(filename):
@@ -170,11 +181,30 @@ def check(filename):
         else f"❌ Mauvais choix. Ce n'était pas le bon."
     )
 
+@app.route('/submit-true', methods=['POST'])
+def submit_true():
+    # Traite ou stocke le score ici (session, base de données, etc.)
+    global total_score
+    total_score += 1
+    return jsonify({'status': 'ok', 'total_score': 'total_score'})
+
+@app.route('/submit-false', methods=['POST'])
+def submit_false():
+    # Traite ou stocke le score ici (session, base de données, etc.)
+    global total_rounds
+    total_rounds += 1
+    return jsonify({'status': 'ok', 'total_score': 'total_rounds'})
+
 @app.route("/static/uploads/<filename>")
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
-
+@app.route('/get-total-score')
+def get_total_score():
+    global total_score
+    global total_rounds
+    return jsonify({'total_score': total_score,
+                    'total_rounds': total_rounds})
 
 def keep_awake():
     while True:

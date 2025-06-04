@@ -43,6 +43,7 @@
     box-sizing: border-box;
   }
   .audio-grid {
+    margin-top: 2rem;
     display: grid;
     grid-template-columns: repeat(2, minmax(250px, 1fr));
     gap: 2rem;
@@ -168,7 +169,7 @@
   }
 
   .bottom-controls {
-    margin-top: 4rem; /* augmente ou ajuste la valeur pour descendre davantage */
+    margin-top: 2rem; /* augmente ou ajuste la valeur pour descendre davantage */
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -191,7 +192,7 @@
   }
 
   .btn-nav:hover {
-    background: linear-gradient(135deg, #7c8557, #91a067);
+    background: linear-gradient(135deg, #d2e685, #91a067);
     transform: translateY(-2px);
     color: rgb(5, 3, 3);
   }
@@ -223,6 +224,10 @@
     ">
       Round 1
     </div>
+    <p style="text-align: center; font-style: italic; margin-top: 0.5rem;">
+      They say you can always hear the difference between compressed and uncompressed audio — let’s put that to the test.
+    </p>
+
     <div class="audio-grid round" data-round="0">
       {% set file_ids = files[0] %}
       {% for file_id in file_ids %}
@@ -234,10 +239,10 @@
                       type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
               Votre navigateur ne supporte pas l'audio.
             </audio>
-            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+            <div class="quality-text"> </div>
           </div>
           <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-            Choisir ce fichier
+            This one is the original!
           </button>
         </div>
       {% endfor %}
@@ -254,10 +259,10 @@
                       type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
               Votre navigateur ne supporte pas l'audio.
             </audio>
-            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+            <div class="quality-text"></div>
           </div>
           <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-            Choisir ce fichier
+            This one is the original!
           </button>
         </div>
       {% endfor %}
@@ -274,10 +279,10 @@
                       type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
               Votre navigateur ne supporte pas l'audio.
             </audio>
-            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+            <div class="quality-text"></div>
           </div>
           <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-            Choisir ce fichier
+            This one is the original!
           </button>
         </div>
       {% endfor %}
@@ -294,10 +299,10 @@
                       type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
               Votre navigateur ne supporte pas l'audio.
             </audio>
-            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+            <div class="quality-text"></div>
           </div>
           <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-            Choisir ce fichier
+            This one is the original!
           </button>
         </div>
       {% endfor %}
@@ -314,10 +319,10 @@
                       type="{{ 'audio/wav' if file.filename.endswith('wav') else 'audio/mpeg' }}">
               Votre navigateur ne supporte pas l'audio.
             </audio>
-            <div class="quality-text">🎧 {{ file.bitrate }}</div>
+            <div class="quality-text"></div>
           </div>
           <button class="btn btn-outline-success choose-btn" data-fileid="{{ file_id }}">
-            Choisir ce fichier
+            This one is the original!
           </button>
         </div>
       {% endfor %}
@@ -327,8 +332,8 @@
     <div class="bottom-controls">
       <div class="round-navigation">
         
-        <button id="prev-round" class="btn-nav" disabled>Précédent</button>
-        <button id="next-round" class="btn-nav">Suivant</button>
+        <button id="prev-round" class="btn-nav" disabled>Previous</button>
+        <button id="next-round" class="btn-nav">Next</button>
       </div>
       <div id="score">
         Score :
@@ -354,7 +359,9 @@
 
       <!-- Logo centré juste en dessous -->
       <div class="logo-container mt-3">
-        <img src="static/aurel_color2.png" alt="Logo" class="logo" />
+        <a href="https://soundcloud.com/labelaffairerecords/gerand-blanc-une-autre-histoire-a-link-fast-furious-edit?si=e04936290de94382934f085042f8c38c&utm_source=clipboard&utm_medium=text&utm_campaign=social_sharing" target="_blank" rel="noopener noreferrer">
+          <img src="static/aurel_color2.png" alt="Logo" class="logo" />
+        </a>
       </div>
     </div>
     <!-- JS Navigation -->
@@ -400,6 +407,19 @@
       nextBtn.disabled = currentRound === rounds.length - 1;
     }
 
+    function revealQuality(fileId, qualityElement) {
+      fetch(`/get-quality?file_id=${encodeURIComponent(fileId)}`)
+        .then(response => response.json())
+        .then(data => {
+          qualityElement.textContent = `${data.quality}`;
+          qualityElement.style.display = 'block';
+        })
+        .catch(err => {
+          console.error('Erreur fetch qualité:', err);
+          qualityElement.textContent = '🎧 Qualité inconnue';
+          qualityElement.style.display = 'block';
+        });
+    }
     function updateScoreDisplay() {
       scoreDisplay.textContent = `Score : ${score}/5`;
     }
@@ -453,6 +473,7 @@
           const container = audio.closest('.audio-container');
           const quality = container.querySelector('.quality-text');
           const card = audio.closest('.audio-card');
+          revealQuality(fileId, quality);
 
           if (quality) quality.style.display = 'block';
 
@@ -470,7 +491,21 @@
           if (fileId === chosenId && isWav) {
             const previousScore = score;
             score++;
+            fetch('/submit-true', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },body: JSON.stringify({})})
+              
             animateScoreWheel(score);
+          }
+          if (fileId !== chosenId && isWav) {
+            fetch('/submit-false', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },body: JSON.stringify({})})
+              
           }
         });
       });
@@ -478,6 +513,26 @@
 
     updateRounds(); // Lancer l'affichage initial
     // updateScoreDisplay();
+    if (chosenRounds.size === totalRounds) {
+      // Tous les rounds sont terminés, on envoie le score
+      fetch('/submit-score', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ score: score, rounds: totalRounds })
+      })
+      .then(response => response.json())
+      .then(data => {
+        console.log('Score submitted:', data);
+        // Tu peux afficher un message à l'utilisateur ici
+        alert(`🎉 You've completed the test! Your score: ${score}/${totalRounds}`);
+      })
+      .catch(error => {
+        console.error('Error submitting score:', error);
+      });
+    }
+
   });
 </script>
 
