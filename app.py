@@ -49,13 +49,28 @@ def allowed_file(filename):
 @mesurer_temps_execution
 def index():
     if request.method == 'POST':
-        file = request.files['file']
-        if file and allowed_file(file.filename):
-            ext = file.filename.rsplit('.', 1)[1].lower()
+        uploaded_file = request.files.get('file')
+        server_file = request.form.get('server_file')
+    
+        # Cas 1 : fichier uploadé
+        if uploaded_file and uploaded_file.filename != '' and allowed_file(uploaded_file.filename):
+            ext = uploaded_file.filename.rsplit('.', 1)[1].lower()
             raw_path = os.path.join(app.config['UPLOAD_FOLDER'], random_filename(ext))
-            file.save(raw_path)
+            uploaded_file.save(raw_path)
             session['raw_audio'] = raw_path
             return redirect(url_for('processing'))
+    
+        # Cas 2 : fichier choisi dans la liste
+        elif server_file:
+            server_path = os.path.join('static/sample_audio', server_file)
+            if os.path.exists(server_path):
+                session['raw_audio'] = server_path
+                return redirect(url_for('processing'))
+            else:
+                return "Erreur : le fichier sélectionné n'existe pas.", 400
+    
+        return "Veuillez uploader un fichier ou en sélectionner un.", 400
+    
     return render_template("index.html")
 
 # Étape 2 : Traitement après upload
