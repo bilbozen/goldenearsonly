@@ -111,9 +111,9 @@
           <label for="serverFile" class="form-label">Or choose a sample file:</label>
           <select class="form-select" name="server_file" id="serverFile">
             <option value="">-- None --</option>
-            <option value="sample1.wav">Sample 1 – Studio Mix</option>
-            <option value="sample2.wav">Sample 2 – Lo-Fi Tape</option>
-            <option value="sample3.wav">Sample 3 – Compressed MP3</option>
+            <option value="yAs x Dis-Louis - Losing Control Master 4424.wav">yAs & Dis-Louis</option>
+            <option value="CD Rom - Twisted Mind.wav">CD Rom</option>
+            <option value="A-Link - Voie Privée Du Bosquet (134 kmh) 4424.wav">A-Link</option>
           </select>
         </div>
         <button type="submit" class="btn btn-primary px-5 py-2" id="sendButton">Start the test !</button>
@@ -149,6 +149,22 @@
       button.disabled = true;
       button.textContent = 'Uploading... (it can take a few minutes)';
       spinner.classList.remove('d-none');
+    });
+  </script>
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const serverSelect = document.getElementById('serverFile');
+  
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        serverSelect.value = '';
+      }
+    });
+  
+    serverSelect.addEventListener('change', () => {
+      if (serverSelect.value !== '') {
+        fileInput.value = '';
+      }
     });
   </script>
 
