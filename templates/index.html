@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Quality Audio Game</title>
+  <title>"Audiophile or Impostor?"</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="icon" href="{{ url_for('static', filename='alink.ico') }}" type="image/x-icon">
   <style>
@@ -99,21 +99,21 @@
 
   <div class="container w-75">
     <h1 class="text-center mb-4" style="color: white; text-shadow: 0 0 5px rgba(0,0,0,0.7);">
-      How well can you perceive audio quality ?
+      Can you hear quality — or are you just pretending?
     </h1>
     <div class="upload-box text-center">
-      <h4 class="mb-4">Upload your own music file in high quality to test your ears !</h4>
+      <h4 class="mb-4">Bring your ‘audiophile’ file — let’s find out if you’re full of it.</h4>
       <form method="post" enctype="multipart/form-data" class="d-flex flex-column align-items-center gap-3">
         <div class="w-75">
-          <label for="fileSelect" class="form-label">Upload a file (WAV, FLAC, AIFF):</label>
+          <label for="fileSelect" class="form-label">Upload a file (WAV, FLAC, AIFF only):</label>
           <input type="file" name="file" accept=".wav,.flac,.aiff" class="form-control mb-3" id="fileInput" />
         
-          <label for="serverFile" class="form-label">Or choose a sample file:</label>
+          <label for="serverFile" class="form-label">Or choose a preloaded file:</label>
           <select class="form-select" name="server_file" id="serverFile">
             <option value="">-- None --</option>
-            <option value="yAs x Dis-Louis - Losing Control Master 4424.wav">yAs & Dis-Louis</option>
-            <option value="CD Rom - Twisted Mind.wav">CD Rom</option>
-            <option value="A-Link - Voie Privée Du Bosquet (134 kmh) 4424.wav">A-Link</option>
+            <option value="yAs x Dis-Louis - Losing Control Master 4424.wav">😎 yAs & Dis-Louis 😎</option>
+            <option value="CD Rom - Twisted Mind.wav">🥵 CD Rom 🥵</option>
+            <option value="A-Link - Voie Privée Du Bosquet (134 kmh) 4424.wav">📞 A-Link 📞</option>
           </select>
         </div>
         <button type="submit" class="btn btn-primary px-5 py-2" id="sendButton">Start the test !</button>
