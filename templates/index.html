@@ -104,7 +104,18 @@
     <div class="upload-box text-center">
       <h4 class="mb-4">Upload your own music file in high quality to test your ears !</h4>
       <form method="post" enctype="multipart/form-data" class="d-flex flex-column align-items-center gap-3">
-        <input type="file" name="file" accept=".wav,.flac,.aiff" class="form-control w-75" required />
+        <div class="w-75">
+          <label for="fileSelect" class="form-label">Upload a file (WAV, FLAC, AIFF):</label>
+          <input type="file" name="file" accept=".wav,.flac,.aiff" class="form-control mb-3" id="fileInput" />
+        
+          <label for="serverFile" class="form-label">Or choose a sample file:</label>
+          <select class="form-select" name="server_file" id="serverFile">
+            <option value="">-- None --</option>
+            <option value="sample1.wav">Sample 1 – Studio Mix</option>
+            <option value="sample2.wav">Sample 2 – Lo-Fi Tape</option>
+            <option value="sample3.wav">Sample 3 – Compressed MP3</option>
+          </select>
+        </div>
         <button type="submit" class="btn btn-primary px-5 py-2" id="sendButton">Start the test !</button>
         <div class="spinner-border text-primary mt-2 d-none" role="status" id="loadingSpinner">
           <span class="visually-hidden">Loading...</span>
