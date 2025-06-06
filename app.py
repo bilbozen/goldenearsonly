@@ -225,7 +225,7 @@ def keep_awake():
     while True:
         try:
             time.sleep(14 * 60)  # toutes les 14 minutes
-            url = "https://audio-game.onrender.com/"  # remplace par l'URL de ton app
+            url = "https://goldenearsonly.onrender.com/"  # remplace par l'URL de ton app
             print(f"Pinging {url} to keep awake")
             requests.get(url)
         except Exception as e:
