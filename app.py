@@ -14,7 +14,7 @@ import functools
 # Variable globale pour stocker la somme des scores
 total_score = 0
 total_rounds = 0
-
+# fake
 def mesurer_temps_execution(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
