@@ -200,6 +200,8 @@ def check(filename):
 def submit_true():
     # Traite ou stocke le score ici (session, base de données, etc.)
     global total_score
+    global total_rounds
+    total_rounds += 1
     total_score += 1
     return jsonify({'status': 'ok', 'total_score': 'total_score'})
 
