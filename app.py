@@ -1,240 +1,185 @@
-import os
-import random
-import uuid
-from flask import Flask, request, render_template, send_from_directory, redirect, url_for, session, jsonify
-from pydub import AudioSegment
-from werkzeug.utils import secure_filename
-import tempfile
-import threading
-import time
+import os, random, secrets, shutil, subprocess, tempfile, threading, time, wave
+from array import array
 import requests
-import subprocess
-import functools
-
-# Variable globale pour stocker la somme des scores
-total_score = 0
-total_rounds = 0
-# fake
-def mesurer_temps_execution(func):
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        debut = time.time()
-        resultat = func(*args, **kwargs)
-        fin = time.time()
-        duree = fin - debut
-        print(f"Temps d'exécution de '{func.__name__}': {duree:.4f} secondes")
-        return resultat
-    return wrapper
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 
 app = Flask(__name__)
-app.secret_key = "supersecret"
-UPLOAD_FOLDER = "static/uploads"
-ALLOWED_EXTENSIONS = {'wav', 'flac', 'aiff'}
-BITRATES = ['64k', '128k', '320k']
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 150 * 1024 * 1024
 
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+SAMPLES = "static/sample_audio"
+WORK = tempfile.mkdtemp(prefix="goldenears_")
+ROUNDS, SECONDS, RATE = 5, 12, 44100
+QUALITIES = ["wav", "320k", "128k", "64k"]
+# État gardé côté serveur : le cookie ne contient qu'un identifiant de partie.
+GAMES = {}
+STATS = {"total_score": 0, "total_rounds": 0}
+LOCK = threading.Lock()
 
-port = int(os.environ.get("PORT", 8050))  # Render définit PORT, fallback en local
+def ffmpeg(*args):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
 
-def random_filename(extension):
-    return f"{uuid.uuid4().hex}.{extension}"
+def duration(path):
+    out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                   "-of", "csv=p=0", path])
+    return float(out)
 
-def allowed_file(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+def read_pcm(path):
+    with wave.open(path, "rb") as w:
+        return array("h", w.readframes(w.getnframes()))
 
-# Étape 1 : Upload rapide
+def write_blind(pcm, length, path):
+    """Même taille pour tous, plus un bruit inaudible (±1 LSB) unique par fichier."""
+    pcm = pcm[:length]
+    pcm.extend([0] * (length - len(pcm)))
+    noise = os.urandom(length)
+    out = array("h", (max(-32768, min(32767, s + n % 3 - 1)) for s, n in zip(pcm, noise)))
+    with wave.open(path, "wb") as w:
+        w.setparams((2, 2, RATE, 0, "NONE", ""))
+        w.writeframes(out.tobytes())
 
-@app.route("/", methods=['GET', 'POST'])
-@mesurer_temps_execution
+def make_round(game):
+    folder = game["dir"]
+    start = random.uniform(0, max(0, game["duration"] - SECONDS))
+    ref = os.path.join(folder, "ref.wav")
+    ffmpeg("-ss", str(start), "-t", str(SECONDS), "-i", game["source"],
+           "-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", ref)
+    length = len(read_pcm(ref))
+    clips = {}
+    for quality in random.sample(QUALITIES, len(QUALITIES)):
+        path = ref
+        if quality != "wav":
+            mp3, path = os.path.join(folder, "tmp.mp3"), os.path.join(folder, "dec.wav")
+            ffmpeg("-i", ref, "-b:a", quality, mp3)
+            ffmpeg("-i", mp3, "-ar", str(RATE), "-c:a", "pcm_s16le", path)
+        token = secrets.token_urlsafe(12)
+        write_blind(read_pcm(path), length, os.path.join(folder, token))
+        clips[token] = quality
+    return clips
+
+def current_game():
+    game = GAMES.get(session.get("game"))
+    if not game:
+        abort(410)
+    return game
+
+def cleanup():
+    for key, game in list(GAMES.items()):
+        if time.time() - game["created"] > 3600:
+            shutil.rmtree(game["dir"], ignore_errors=True)
+            GAMES.pop(key, None)
+
+@app.route("/", methods=["GET", "POST"])
 def index():
-    if request.method == 'POST':
-        uploaded_file = request.files.get('file')
-        server_file = request.form.get('server_file')
-    
-        # Cas 1 : fichier uploadé
-        if uploaded_file and uploaded_file.filename != '' and allowed_file(uploaded_file.filename):
-            ext = uploaded_file.filename.rsplit('.', 1)[1].lower()
-            raw_path = os.path.join(app.config['UPLOAD_FOLDER'], random_filename(ext))
-            uploaded_file.save(raw_path)
-            session['raw_audio'] = raw_path
-            return redirect(url_for('processing'))
-    
-        # Cas 2 : fichier choisi dans la liste
-        elif server_file:
-            server_path = os.path.join('static/sample_audio', server_file)
-            if os.path.exists(server_path):
-                session['raw_audio'] = server_path
-                return redirect(url_for('processing'))
-            else:
-                return "Erreur : le fichier sélectionné n'existe pas.", 400
-    
-        return "Veuillez uploader un fichier ou en sélectionner un.", 400
-    
-    return render_template("index.html")
-
-# Étape 2 : Traitement après upload
-
-@app.route("/processing")
-@mesurer_temps_execution
-def processing():
-    t0 = time.time()
-    raw_path = session.get("raw_audio")
-    if not raw_path or not os.path.exists(raw_path):
-        return "Erreur : fichier introuvable"
-
-    # Obtenir la durée totale en secondes avec ffprobe
-    def get_duration(filepath):
-        result = subprocess.run(
-            [
-                "ffprobe", "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
-                filepath
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT
-        )
-        return float(result.stdout.strip())
-
-    # Durée totale
-    total_duration = get_duration(raw_path)
-    segment_duration = 20  # en secondes
-
-    # Si l'audio est plus long que 20s, choisir un point de départ aléatoire
-    if total_duration > segment_duration:
-        start = random.uniform(0, total_duration - segment_duration)
+    if request.method == "GET":
+        return render_template("index.html")
+    cleanup()
+    upload, chosen = request.files.get("file"), request.form.get("server_file")
+    folder = tempfile.mkdtemp(dir=WORK)
+    if upload and upload.filename.lower().endswith((".wav", ".flac", ".aiff")):
+        source = os.path.join(folder, "source" + os.path.splitext(upload.filename)[1].lower())
+        upload.save(source)
+    elif chosen and chosen in os.listdir(SAMPLES):
+        source = os.path.join(SAMPLES, chosen)
     else:
-        start = 0.0
-
-    # Utiliser ffmpeg pour extraire uniquement 20s à partir de start
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        segment_path = tmp.name
-
-    subprocess.run([
-        "ffmpeg", "-y",
-        "-ss", str(start),
-        "-t", str(segment_duration),
-        "-i", raw_path,
-        "-acodec", "pcm_s16le",
-        "-ar", "44100",
-        "-ac", "2",
-        segment_path
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    # Charger seulement le segment extrait
-    audio = AudioSegment.from_file(segment_path)
-    mapping = {}  # ID aléatoire → vrai fichier
-    print("Chargement:", time.time() - t0)
-    t1 = time.time()
-    # Original encodé en wav (qualité "wav")
-    original_encoded = random_filename("wav")
-    original_path = os.path.join(app.config['UPLOAD_FOLDER'], original_encoded)
-    audio.export(original_path, format="wav")
-
-    original_id = uuid.uuid4().hex
-    mapping[original_id] = {"filename": original_encoded, "bitrate": "🏆 wav 🏆"}
-    session['original'] = original_id
-    print("Export WAV:", time.time() - t1)
-    t2 = time.time()
-    # Dégradations mp3
-    for br in BITRATES:
-        fname = random_filename("mp3")
-        audio.export(os.path.join(app.config['UPLOAD_FOLDER'], fname), format="mp3", bitrate=br)
-        fid = uuid.uuid4().hex
-        mapping[fid] = {"filename": fname, "bitrate": f"🎧 {br}"}
-
-    file_ids = list(mapping.keys())
-    random.shuffle(file_ids)
-    print("Export mp3:", time.time() - t2)
-
-    session['mapping'] = mapping
-    session['files'] = file_ids
-
-    return redirect(url_for('game'))
-
-
-@app.route("/audio/<file_id>")
-@mesurer_temps_execution
-def serve_audio(file_id):
-    mapping = session.get('mapping', {})
-    fileinfo  = mapping.get(file_id)
-    if fileinfo :
-        filename = fileinfo["filename"]
-        return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
-    return "Fichier introuvable", 404
-
+        return "Upload a WAV, FLAC or AIFF file, or pick a preloaded one.", 400
+    try:
+        length = duration(source)
+    except (subprocess.CalledProcessError, ValueError):
+        return "This file can't be read as audio. Try another one.", 400
+    session["game"] = key = secrets.token_urlsafe(16)
+    GAMES[key] = {
+        "dir": folder, "source": source, "duration": length,
+        "created": time.time(), "round": 0, "score": 0,
+        "clips": None, "last_clips": None, "last_result": None, "picks": []
+    }
+    return redirect(url_for("game"))
 
 @app.route("/game")
-@mesurer_temps_execution
 def game():
-    files = session.get('files', [])
-    list_files = [
-        files,
-        random.sample(files, len(files)),
-        random.sample(files, len(files)),
-        random.sample(files, len(files)),
-        random.sample(files, len(files)),
-    ]
-    # print(list_files)
-    mapping = session.get('mapping', {})
-    return render_template("game.html", files=list_files, mapping=mapping)
+    if session.get("game") not in GAMES:
+        return redirect(url_for("index"))
+    return render_template("game.html", total=ROUNDS)
 
-@app.route('/get-quality')
-def get_quality():
-    file_id = request.args.get('file_id')
-    mapping = session.get('mapping', {})
-    qualities = {file_id: file['bitrate'] for file_id, file in mapping.items()}
-    quality = qualities.get(file_id, 'Qualité inconnue')
-    return jsonify({'quality': quality})
+@app.post("/api/round")
+def api_round():
+    game = current_game()
+    with LOCK:
+        if game["round"] >= ROUNDS:
+            abort(409)
+        if game["clips"] is None:  # recharger la page ne régénère pas la manche
+            game["clips"] = make_round(game)
+    return jsonify(number=game["round"] + 1, score=game["score"],
+                   clips=list(game["clips"]))
 
-@app.route("/check/<filename>")
-def check(filename):
-    return (
-        "🎉 Bravo ! C'était le fichier original."
-        if filename == session.get('original')
-        else f"❌ Mauvais choix. Ce n'était pas le bon."
+@app.get("/api/clip/<token>")
+def api_clip(token):
+    game = current_game()
+    allowed = (game["clips"] or {}) | (game["last_clips"] or {})
+    if token not in allowed:
+        abort(404)
+    response = send_file(os.path.join(game["dir"], token), mimetype="application/octet-stream")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.post("/api/answer")
+def api_answer():
+    game = current_game()
+    token = (request.get_json(silent=True) or {}).get("clip")
+    with LOCK:
+        clips = game["clips"]
+        if not clips:
+            if game["last_clips"] and token in game["last_clips"]:
+                return jsonify(game["last_result"])
+            abort(409)
+        if token not in clips:
+            abort(409)
+        correct = clips[token] == "wav"
+        game["score"] += correct
+        game["picks"].append(clips[token])
+        game["round"] += 1
+        game["last_clips"] = clips
+        game["clips"] = None
+        STATS["total_score"] += correct
+        STATS["total_rounds"] += 1
+        result = {
+            "correct": correct,
+            "picked": token,
+            "qualities": clips,
+            "score": game["score"],
+            "done": game["round"] >= ROUNDS,
+            "stats": dict(STATS),
+        }
+        game["last_result"] = result
+    return jsonify(result)
+
+@app.route("/results")
+def results():
+    game = GAMES.get(session.get("game"))
+    if not game or game["round"] < ROUNDS:
+        return redirect(url_for("game"))
+    rounds = STATS["total_rounds"]
+    success_rate = round(100 * game["score"] / ROUNDS) if ROUNDS else 0
+    average = round(100 * STATS["total_score"] / rounds) if rounds else 0
+    return render_template(
+        "results.html",
+        score=game["score"],
+        total=ROUNDS,
+        picks=game["picks"],
+        success_rate=success_rate,
+        average=average,
+        luck=round(100 / len(QUALITIES)),
     )
-
-@app.route('/submit-true', methods=['POST'])
-def submit_true():
-    # Traite ou stocke le score ici (session, base de données, etc.)
-    global total_score
-    global total_rounds
-    total_rounds += 1
-    total_score += 1
-    return jsonify({'status': 'ok', 'total_score': 'total_score'})
-
-@app.route('/submit-false', methods=['POST'])
-def submit_false():
-    # Traite ou stocke le score ici (session, base de données, etc.)
-    global total_rounds
-    total_rounds += 1
-    return jsonify({'status': 'ok', 'total_score': 'total_rounds'})
-
-@app.route("/static/uploads/<filename>")
-def uploaded_file(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
-
-@app.route('/get-total-score')
-def get_total_score():
-    global total_score
-    global total_rounds
-    return jsonify({'total_score': total_score,
-                    'total_rounds': total_rounds})
 
 def keep_awake():
     while True:
+        time.sleep(14 * 60)
         try:
-            time.sleep(14 * 60)  # toutes les 14 minutes
-            url = "https://goldenearsonly.onrender.com/"  # remplace par l'URL de ton app
-            print(f"Pinging {url} to keep awake")
-            requests.get(url)
-        except Exception as e:
-            print(f"Erreur dans keep_awake: {e}")
+            requests.get("https://onrender.com", timeout=30)
+        except requests.RequestException as error:
+            print("keep_awake:", error)
 
-# Lancer le keep-alive dans un thread séparé
 threading.Thread(target=keep_awake, daemon=True).start()
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=port)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8050)))
