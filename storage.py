@@ -5,6 +5,7 @@ continue normalement ; les réponses en attente sont envoyées dès que la base 
 """
 import atexit, os, queue, threading, time
 import psycopg
+from psycopg.rows import dict_row
 
 URL = os.environ.get("DATABASE_URL", "").strip()
 RETRY = 60  # secondes entre deux essais quand la base ne répond pas
@@ -30,6 +31,27 @@ GAME = "INSERT INTO games VALUES (%s, %s, to_timestamp(%s)) ON CONFLICT DO NOTHI
 ANSWER = "INSERT INTO answers VALUES (%s, %s, %s, %s, to_timestamp(%s)) ON CONFLICT DO NOTHING"
 TOTALS = "SELECT count(*) FILTER (WHERE correct), count(*) FROM answers WHERE answered_at < to_timestamp(%s)"
 
+# Page de statistiques. Les jours sont ceux de Paris, y compris les jours sans réponse.
+SUMMARY = """
+SELECT (SELECT count(*) FROM games) AS games,
+       (SELECT count(*) FROM (SELECT 1 FROM answers GROUP BY game_id HAVING count(*) >= %s) AS f) AS finished,
+       count(*) AS answers, count(*) FILTER (WHERE correct) AS correct
+FROM answers
+"""
+BY_QUALITY = "SELECT picked, count(*) AS answers FROM answers GROUP BY picked"
+BY_TRACK = """
+SELECT g.track, count(*) AS answers, count(*) FILTER (WHERE a.correct) AS correct
+FROM answers a JOIN games g ON g.id = a.game_id
+GROUP BY g.track ORDER BY answers DESC, g.track
+"""
+BY_DAY = """
+SELECT day::date AS day, count(a.game_id) AS answers
+FROM generate_series((now() AT TIME ZONE 'Europe/Paris')::date - 29,
+                     (now() AT TIME ZONE 'Europe/Paris')::date, interval '1 day') AS day
+LEFT JOIN answers a ON (a.answered_at AT TIME ZONE 'Europe/Paris')::date = day::date
+GROUP BY day ORDER BY day
+"""
+
 def save(sql, *values):
     if URL:
         try:
@@ -43,9 +65,22 @@ def save_game(game_id, track):
 def save_answer(game_id, number, picked, correct):
     save(ANSWER, game_id, number, picked, correct)
 
-def connect():
+def connect(timeout=15):
     # connexion courte, fermée après chaque envoi : la base gratuite peut se rendormir
-    return psycopg.connect(URL, connect_timeout=15, tcp_user_timeout=30000, prepare_threshold=None)
+    return psycopg.connect(URL, connect_timeout=timeout, tcp_user_timeout=30000, prepare_threshold=None)
+
+def read_stats(rounds):
+    """Chiffres de la page de statistiques. Lève psycopg.Error si la base ne répond pas."""
+    # attente courte : pendant ce temps, le serveur ne répond pas aux joueurs
+    with connect(timeout=5) as db:
+        db.row_factory = dict_row
+        db.execute("SET statement_timeout = '5s'")
+        return {
+            "summary": db.execute(SUMMARY, (rounds,)).fetchone(),
+            "qualities": {row["picked"]: row["answers"] for row in db.execute(BY_QUALITY)},
+            "tracks": db.execute(BY_TRACK).fetchall(),
+            "days": db.execute(BY_DAY).fetchall(),
+        }
 
 def until_done(action):
     while True:

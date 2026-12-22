@@ -1,0 +1,177 @@
+{% macro percent(part, whole) %}{{ (100 * part / whole) | round | int if whole else 0 }}{% endmacro %}
+{% macro plural(n, word) %}{{ "{:,}".format(n).replace(",", " ") }} {{ word }}{{ "s" if n > 1 }}{% endmacro %}
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Statistiques</title>
+<link rel="icon" href="{{ url_for('static', filename='alink.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+.lead+form,.lead+.btn{margin-top:22px}
+form.login{display:grid;gap:14px;text-align:left}
+input{font:inherit;width:100%;min-height:48px;margin-top:6px;padding:10px 14px;border:var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink)}
+.error{font-family:var(--black);color:var(--bad)}
+code{font-size:.95em;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0 0}
+.tile,.panel{background:var(--paper);border:var(--line);border-radius:var(--radius)}
+.tile{padding:12px 6px}
+.tile strong{display:block;font:clamp(1.4rem,6vw,1.9rem)/1.1 var(--black)}
+.tile span{display:block;font-size:.875rem;line-height:1.25;margin-top:6px}
+.tile.main{grid-column:1/-1;background:var(--ink);color:var(--sun);padding:18px}
+.tile.main strong{font-size:clamp(3rem,14vw,4.5rem)}
+.tile.main span{font-size:1rem}
+.panel{margin-top:18px;padding:16px;text-align:left}
+h2{font:1.25rem/1.2 var(--black);margin:0}
+.note{font-size:.875rem;margin-top:4px}
+.bars{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
+.bars li{outline-offset:4px;border-radius:4px}
+.name{display:flex;justify-content:space-between;gap:12px;line-height:1.3;margin-bottom:5px}
+.name span{overflow-wrap:anywhere}
+.name strong{font:1rem/1.3 var(--black);white-space:nowrap}
+/* l'échelle va toujours de 0 à 100 % ; le trait marque le hasard */
+.scale{display:block;position:relative;height:18px;border-bottom:1px solid #d9d7c8}
+.fill{display:block;height:100%;min-width:2px;background:var(--blue);border-radius:0 4px 4px 0}
+.other .fill{background:#8f8d80}
+.luck{position:absolute;left:var(--luck);top:-3px;bottom:-3px;border-left:1.5px dashed var(--ink)}
+.days{display:flex;gap:2px;height:130px;margin-top:22px;border-bottom:1px solid #8f8d80}
+.day{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline-offset:0;position:relative}
+.day i{display:block;width:100%;max-width:24px;background:var(--blue);border-radius:4px 4px 0 0}
+.day b{font:.875rem/1.3 var(--black)}
+.ends{display:flex;justify-content:space-between;font-size:.875rem;margin-top:4px}
+[data-tip]:hover .fill,.day:hover i{filter:brightness(.85)}
+details{margin-top:14px;font-size:.9375rem}
+summary{cursor:pointer;padding:6px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;border-top:1px solid #d9d7c8;text-align:right}
+th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}
+#tip{position:fixed;z-index:1;pointer-events:none;max-width:min(280px,90vw);padding:6px 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:.875rem;line-height:1.35;text-align:left}
+#tip strong{display:block;font-family:var(--black);font-weight:400;color:var(--sun)}
+.logout{margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Statistiques</h1>
+
+{% if state == "no_password" %}
+  <p class="lead">Il manque le mot de passe.</p>
+  <p class="rules">Dans Render, ouvre <strong>Environment</strong>, ajoute la variable <code>STATS_PASSWORD</code> avec le mot de passe de ton choix, puis enregistre. Cette page s'ouvrira une fois le site redémarré.</p>
+
+{% elif state == "login" %}
+  <form class="login lead" method="post" action="{{ url_for('stats_login') }}">
+    <label>Mot de passe
+      <input type="password" name="password" autocomplete="current-password" required autofocus{% if error %} aria-describedby="error" aria-invalid="true"{% endif %}>
+    </label>
+    {% if error %}<p id="error" class="error" role="alert">{{ error }}</p>{% endif %}
+    <button class="primary raised">Voir les statistiques</button>
+  </form>
+
+{% elif state == "no_database" %}
+  <p class="lead">La base de données n'est pas branchée.</p>
+  <p class="rules">Aucune réponse n'est gardée pour l'instant. Dans Neon, copie l'adresse de connexion. Dans Render, ouvre <strong>Environment</strong> et colle-la dans la variable <code>DATABASE_URL</code>, puis enregistre.</p>
+
+{% elif state == "database_error" %}
+  <p class="lead">La base de données ne répond pas.</p>
+  <p class="rules">Elle se réveille peut-être : recharge la page dans une minute. Si ça continue, vérifie la variable <code>DATABASE_URL</code> dans Render.</p>
+
+{% elif state == "empty" %}
+  <p class="lead">Aucune réponse pour l'instant.</p>
+  <p class="rules">La base est bien branchée. Joue une partie, puis recharge cette page.</p>
+
+{% else %}
+  {% set total = data.summary %}
+  <section class="tiles" aria-label="En résumé">
+    <div class="tile main"><strong>{{ percent(total.correct, total.answers) }} %</strong><span>de bonnes réponses, contre {{ luck | round | int }} % au hasard</span></div>
+    <div class="tile"><strong>{{ total.games }}</strong><span>partie{{ "s" if total.games > 1 }} lancée{{ "s" if total.games > 1 }}</span></div>
+    <div class="tile"><strong>{{ total.finished }}</strong><span>partie{{ "s" if total.finished > 1 }} finie{{ "s" if total.finished > 1 }}</span></div>
+    <div class="tile"><strong>{{ total.answers }}</strong><span>réponse{{ "s" if total.answers > 1 }}</span></div>
+  </section>
+
+  <section class="panel" style="--luck:{{ luck }}%">
+    <h2>Ce que les gens prennent pour le WAV</h2>
+    <p class="note">Part des réponses. Trait pointillé : le hasard ({{ luck | round | int }} %).</p>
+    <ul class="bars">
+    {% for quality in qualities %}
+      {% set count = data.qualities.get(quality, 0) %}
+      {% set label = "WAV (bonne réponse)" if quality == "wav" else "MP3 " ~ quality %}
+      <li tabindex="0" class="{{ '' if quality == 'wav' else 'other' }}" data-tip="{{ plural(count, 'réponse') }}" data-name="{{ label }}">
+        <span class="name"><span>{{ label }}</span><strong>{{ percent(count, total.answers) }} %</strong></span>
+        <span class="scale"><span class="fill" style="width:{{ 100 * count / total.answers }}%"></span><span class="luck"></span></span>
+      </li>
+    {% endfor %}
+    </ul>
+    <details><summary>Voir les chiffres</summary>
+      <table><thead><tr><th>Qualité choisie</th><th>Réponses</th></tr></thead><tbody>
+      {% for quality in qualities %}<tr><td>{{ quality }}</td><td>{{ data.qualities.get(quality, 0) }}</td></tr>{% endfor %}
+      </tbody></table>
+    </details>
+  </section>
+
+  <section class="panel" style="--luck:{{ luck }}%">
+    <h2>Réussite par morceau</h2>
+    <p class="note">Part de bonnes réponses, du morceau le plus joué au moins joué. Avec peu de réponses, le chiffre ne veut pas dire grand-chose.</p>
+    <ul class="bars">
+    {% for track in data.tracks %}
+      <li tabindex="0" data-tip="{{ plural(track.correct, 'bonne') }} sur {{ plural(track.answers, 'réponse') }}" data-name="{{ track.name }}">
+        <span class="name"><span>{{ track.name }}</span><strong>{{ percent(track.correct, track.answers) }} %</strong></span>
+        <span class="scale"><span class="fill" style="width:{{ 100 * track.correct / track.answers }}%"></span><span class="luck"></span></span>
+      </li>
+    {% endfor %}
+    </ul>
+    <details><summary>Voir les chiffres</summary>
+      <table><thead><tr><th>Morceau</th><th>Bonnes</th><th>Réponses</th></tr></thead><tbody>
+      {% for track in data.tracks %}<tr><td>{{ track.name }}</td><td>{{ track.correct }}</td><td>{{ track.answers }}</td></tr>{% endfor %}
+      </tbody></table>
+    </details>
+  </section>
+
+  <section class="panel">
+    {% set peak = data.days | map(attribute="answers") | max %}
+    <h2>Réponses par jour</h2>
+    <p class="note">{{ "Les 30 derniers jours, heure de Paris." if peak else "Aucune réponse ces 30 derniers jours." }}</p>
+    {% if peak %}
+    {% set ns = namespace(labelled=false) %}
+    <div class="days">
+    {% for day in data.days %}
+      <div class="day" data-tip="{{ plural(day.answers, 'réponse') }}" data-name="{{ day.day.strftime('%d/%m') }}">
+        {% if day.answers == peak and not ns.labelled %}{% set ns.labelled = true %}<b>{{ peak }}</b>{% endif %}
+        {% if day.answers %}<i style="height:{{ 82 * day.answers / peak }}%"></i>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    <div class="ends"><span>{{ data.days[0].day.strftime("%d/%m") }}</span><span>Aujourd'hui</span></div>
+    <details><summary>Voir les chiffres</summary>
+      <table><thead><tr><th>Jour</th><th>Réponses</th></tr></thead><tbody>
+      {% for day in data.days | reverse if day.answers %}<tr><td>{{ day.day.strftime("%d/%m/%Y") }}</td><td>{{ day.answers }}</td></tr>{% endfor %}
+      </tbody></table>
+    </details>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% if state not in ("no_password", "login") %}
+  <form class="logout" method="post" action="{{ url_for('stats_logout') }}"><button class="raised">Se déconnecter</button></form>
+{% endif %}
+</main>
+{% if state == "ready" %}
+<div id="tip" hidden><strong></strong><span></span></div>
+<script>
+const tip=document.getElementById("tip");
+function show(mark,x,y){
+  tip.firstChild.textContent=mark.dataset.tip;
+  tip.lastChild.textContent=mark.dataset.name;
+  tip.hidden=false;
+  tip.style.left=Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-8))+"px";
+  tip.style.top=Math.max(8,y-tip.offsetHeight-12)+"px";
+}
+for(const mark of document.querySelectorAll("[data-tip]")){
+  mark.onpointermove=event=>show(mark,event.clientX,event.clientY);
+  mark.onfocus=()=>{ const box=mark.getBoundingClientRect(); show(mark,box.left,box.top) };
+  mark.onpointerleave=mark.onblur=()=>{ tip.hidden=true };
+}
+</script>
+{% endif %}
+</body>
+</html>
