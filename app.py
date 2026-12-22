@@ -2,6 +2,7 @@ import itertools, os, queue, random, secrets, shutil, subprocess, tempfile, thre
 import numpy as np
 import requests
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+import storage
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -118,8 +119,11 @@ def index():
     except (subprocess.CalledProcessError, ValueError):
         return "This file can't be read as audio. Try another one.", 400
     session["game"] = key = secrets.token_urlsafe(16)
+    # identifiant à part pour la base : celui du cookie donne accès à la partie
+    saved_id = secrets.token_urlsafe(12)
+    storage.save_game(saved_id, chosen if source.startswith(SAMPLES) else None)
     GAMES[key] = {
-        "dir": folder, "source": source, "duration": length,
+        "id": saved_id, "dir": folder, "source": source, "duration": length,
         "created": time.time(), "round": 0, "score": 0,
         "rounds": [], "step": 0, "failed": False, "last_result": None, "picks": []
     }
@@ -177,6 +181,7 @@ def api_answer():
         game["round"] += 1
         STATS["total_score"] += correct
         STATS["total_rounds"] += 1
+        storage.save_answer(game["id"], game["round"], clips[token], correct)
         result = {
             "correct": correct,
             "picked": token,
@@ -217,6 +222,13 @@ def keep_awake():
         except requests.RequestException as error:
             print("keep_awake:", error)
 
+def add_totals(score, rounds):
+    """Ajoute aux moyennes les réponses des versions précédentes, gardées dans la base."""
+    with LOCK:
+        STATS["total_score"] += score
+        STATS["total_rounds"] += rounds
+
+storage.start(add_totals)
 threading.Thread(target=keep_awake, daemon=True).start()
 threading.Thread(target=prepare_rounds, daemon=True).start()
 
