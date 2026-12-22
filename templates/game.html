@@ -9,14 +9,15 @@
 @font-face{font-family:HaasBlack;src:url('/static/fonts/NEUEHAASDISPLAYBLACK.TTF')}
 :root{--blue:#4a76ab;--sun:#faf5ae;--ink:#1e1e1c}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--blue);color:var(--ink);font:16px Haas,Arial,sans-serif;display:grid;place-items:center;padding:16px}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--blue);color:var(--ink);font:16px Haas,Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px}
 main{width:min(640px,100%);background:var(--sun);border:4px solid var(--ink);border-radius:24px;padding:24px;text-align:center}
 h1{font:clamp(2rem,8vw,3.2rem) HaasBlack,Impact,sans-serif;margin:0}
 button,.btn{font:inherit;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:12px 18px;cursor:pointer;text-decoration:none;display:inline-block}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
-#pads{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
-#pads button{position:relative;height:116px;font:2.2rem HaasBlack,Impact,sans-serif;transition:transform .08s,box-shadow .08s}
+#pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+#pads button{position:relative;padding:12px 2px;height:116px;font:2.2rem HaasBlack,Impact,sans-serif;transition:transform .08s,box-shadow .08s}
 #pads button small{display:block;font:.85rem Haas,Arial,sans-serif}
 #pads button.on{background:var(--ink);color:var(--sun)}
 #pads button.good{background:#2f9e56;color:#fff}
@@ -36,8 +37,15 @@ button:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
 }
 canvas{width:100%;height:70px;cursor:pointer}
 #dots{font-size:1.6rem;letter-spacing:6px}
-.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-#go{background:var(--ink);color:var(--sun)}
+/* au centre pour valider, glisse à droite une fois la réponse donnée */
+.action{text-align:left}
+#go{background:var(--ink);color:var(--sun);position:relative;left:50%;transform:translateX(-50%);transition:left .4s ease,transform .4s ease}
+#go.next{left:100%;transform:translateX(-100%)}
+@media(prefers-reduced-motion:reduce){ #go{transition:none} }
+.player{display:flex;align-items:center;gap:12px}
+#play{width:52px;height:52px;padding:0;border-radius:50%;background:var(--blue);display:grid;place-items:center;flex:none}
+#play:focus-visible{outline-color:var(--ink)}
+#play svg{width:24px;height:24px;fill:#fff}
 #pads button.out{opacity:.35;text-decoration:line-through}
 .tools{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 progress{width:100%;height:14px;accent-color:var(--blue)}
@@ -52,16 +60,17 @@ input[type=range]{accent-color:var(--blue);vertical-align:middle}
   <p id="msg" aria-live="polite">Preparing your track.</p>
   <progress id="bar" max="8" value="0" aria-label="Loading"></progress>
   <canvas id="wave" width="600" height="70" aria-label="Waveform, click to seek"></canvas>
-  <div class="tools"><span id="time">0:00</span>
+  <div class="tools">
+    <div class="player">
+      <button id="play" aria-label="Play" title="Play (space)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
+      <label>Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label>
+    </div>
+    <span id="time">0:00</span>
     <button id="out" disabled>Rule out <span class="keys">(x)</span></button>
-    <label>Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label></div>
-  <div id="pads"></div>
-  <div class="row">
-    <button id="play" disabled>Play <span class="keys">(space)</span></button>
-    <button id="go" disabled>Pick a version</button>
-    <a class="btn" id="again" href="/" hidden>New track</a>
-    <a class="btn" id="res" href="/results" hidden>See my results</a>
   </div>
+  <div id="pads"></div>
+  <div class="action"><button id="go" disabled>Pick a version</button></div>
+  <a class="btn" id="again" href="/" hidden>New track</a>
 </main>
 <script>
 const TOTAL={{ total }}, L="ABCD", $=id=>document.getElementById(id);
@@ -75,6 +84,11 @@ async function api(url,body){
 }
 const now=()=>playing?(ctx.currentTime-t0)%bufs[sel].duration:pos;
 const label=(el,text,key)=>el.innerHTML=`${text} <span class="keys">(${key})</span>`;
+function playIcon(){
+  const text=playing?"Pause":"Play";
+  $("play").setAttribute("aria-label",text); $("play").title=text+" (space)";
+  $("play").querySelector("path").setAttribute("d",playing?"M6 4h4v16H6zM14 4h4v16h-4z":"M7 4v16l13-8z");
+}
 const formatQ=q=>q==="wav"?"WAV":"MP3 "+q;
 try{ $("vol").value=localStorage.getItem("vol")??0.8 }catch(e){ $("vol").value=0.8 }
 $("vol").oninput=()=>{ if(gain) gain.gain.value=$("vol").value; try{localStorage.setItem("vol",$("vol").value)}catch(e){} };
@@ -99,14 +113,14 @@ function updatePads(){
 // fondu de 15 ms : pas de "clic" au changement de version
 function stop(){
   if(playing){pos=now(); amp.gain.setTargetAtTime(0,ctx.currentTime,0.004); src.stop(ctx.currentTime+0.02); playing=false}
-  label($("play"),"Play","space");
+  playIcon();
 }
 function start(){
   ctx.resume(); src=ctx.createBufferSource(); src.buffer=bufs[sel]; src.loop=true;
   if(!gain){gain=ctx.createGain(); gain.gain.value=$("vol").value; gain.connect(ctx.destination)}
   amp=ctx.createGain(); amp.gain.setValueAtTime(0,ctx.currentTime); amp.gain.linearRampToValueAtTime(1,ctx.currentTime+0.015);
   src.connect(amp).connect(gain);
-  src.start(0,pos); t0=ctx.currentTime-pos; playing=true; label($("play"),"Pause","space");
+  src.start(0,pos); t0=ctx.currentTime-pos; playing=true; playIcon();
 }
 function select(i){
   if(busy) return;
@@ -171,7 +185,7 @@ async function preload(number){
 async function load(){
   busy=true; stop(); pos=0; bufs=[]; answered=false; qualities={}; verdictText="";
   $("title").textContent="Loading…"; $("pads").innerHTML="";
-  $("play").disabled=$("go").disabled=$("out").disabled=true; $("go").textContent="Pick a version";
+  $("play").disabled=$("go").disabled=$("out").disabled=true; $("go").textContent="Pick a version"; $("go").classList.remove("next");
   try{
     const show=job=>{ job.visible=true; job.show(); $("bar").hidden=false; return job.promise };
     const early=jobs[history.length+1];
@@ -188,11 +202,11 @@ async function load(){
     $("msg").textContent="One of these four is the WAV. Tap to compare: playback keeps its place.";
     $("play").disabled=false; busy=false; dots();
     if(!jobs[r.number+1]) preload(r.number+1);
-  }catch(e){ $("bar").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
+  }catch(e){ $("bar").hidden=$("go").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
 }
 async function answer(){
   if(busy) return;
-  if(answered){ if(!done) load(); return; }
+  if(answered){ if(done) location.href="/results"; else load(); return; }
   if($("go").disabled) return;
   $("go").disabled=$("out").disabled=true; busy=true;
   try{
@@ -206,9 +220,9 @@ async function answer(){
     });
     $("title").textContent=r.correct?"Golden ears":"Impostor!";
     updatePads();
-    if(done){
-      $("go").hidden=true; $("res").hidden=false;
-    }else{ label($("go"),"Next round","enter"); $("go").disabled=false; }
+    label($("go"),done?"See my results":"Next round","enter");
+    $("go").insertAdjacentHTML("beforeend",' <span aria-hidden="true">→</span>');
+    $("go").classList.add("next"); $("go").disabled=false;
   }catch(e){ $("msg").textContent="Answer not sent. Try again."; $("go").disabled=false; }
   busy=false;
 }

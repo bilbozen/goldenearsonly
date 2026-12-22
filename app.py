@@ -128,6 +128,8 @@ def index():
 def game():
     if session.get("game") not in GAMES:
         return redirect(url_for("index"))
+    if GAMES[session["game"]]["round"] >= ROUNDS:  # partie finie, page rechargée
+        return redirect(url_for("results"))
     return render_template("game.html", total=ROUNDS)
 
 @app.post("/api/round")
