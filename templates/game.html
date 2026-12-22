@@ -64,6 +64,8 @@ input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(-
 const TOTAL={{ total }}, L="ABCD", $=id=>document.getElementById(id);
 let gain, amp, ctx, ids=[], bufs=[], src, sel=0, playing=false, t0=0, pos=0, answered=false, done=false, history=[], busy=true;
 let qualities={}, verdictText="", jobs={};
+// iPhone : sans ce réglage, le mode silencieux coupe le son du jeu (iOS 16.4 et plus)
+if(navigator.audioSession) navigator.audioSession.type="playback";
 
 async function api(url,body){
   const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
@@ -108,6 +110,8 @@ function start(){
   src.connect(amp).connect(gain);
   src.start(0,pos); t0=ctx.currentTime-pos; playing=true; playIcon();
 }
+// iOS coupe le son quand on quitte la page : au retour, le bouton doit réafficher « Play »
+addEventListener("visibilitychange",()=>{ if(!document.hidden&&playing&&ctx.state!=="running") stop() });
 function select(i){
   if(busy) return;
   stop(); sel=i; start();
