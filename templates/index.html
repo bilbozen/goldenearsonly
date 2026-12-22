@@ -3,6 +3,19 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Audiophile or Impostor?</title>
+{# aperçu du lien sur WhatsApp, Instagram, Discord… : l'image doit avoir une adresse complète en https #}
+{% set description = "Can you hear quality, or are you just pretending? Find the uncompressed version in 5 rounds." %}
+{% set preview = "https://" ~ request.host ~ url_for('static', filename='preview.jpg') %}
+<meta name="description" content="{{ description }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Golden Ears Only">
+<meta property="og:title" content="Audiophile or Impostor?">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:image" content="{{ preview }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Audiophile or Impostor? A blind listening test by A-Link.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{ url_for('static', filename='alink.ico') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>
