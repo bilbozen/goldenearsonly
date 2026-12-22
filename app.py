@@ -1,5 +1,5 @@
 import itertools, os, queue, random, secrets, shutil, subprocess, tempfile, threading, time, wave
-from array import array
+import numpy as np
 import requests
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 
@@ -29,35 +29,41 @@ def duration(path):
 
 def read_pcm(path):
     with wave.open(path, "rb") as w:
-        return array("h", w.readframes(w.getnframes()))
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2")
 
 def write_blind(pcm, length, path):
     """Même taille pour tous, plus un bruit inaudible (±1 LSB) unique par fichier."""
+    out = np.zeros(length, np.int32)
     pcm = pcm[:length]
-    pcm.extend([0] * (length - len(pcm)))
-    noise = os.urandom(length)
-    out = array("h", (max(-32768, min(32767, s + n % 3 - 1)) for s, n in zip(pcm, noise)))
+    out[:len(pcm)] = pcm
+    out += np.frombuffer(os.urandom(length), np.uint8) % 3
+    out -= 1
     with wave.open(path, "wb") as w:
         w.setparams((2, 2, RATE, 0, "NONE", ""))
-        w.writeframes(out.tobytes())
+        w.writeframes(np.clip(out, -32768, 32767).astype("<i2").tobytes())
 
 def make_round(game):
     folder = game["dir"]
     start = random.uniform(0, max(0, game["duration"] - SECONDS))
-    ref = os.path.join(folder, "ref.wav")
-    ffmpeg("-ss", str(start), "-t", str(SECONDS), "-i", game["source"],
-           "-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", ref)
-    length = len(read_pcm(ref))
+    paths = {q: os.path.join(folder, q + ".wav") for q in QUALITIES}
+    bitrates = [q for q in QUALITIES if q != "wav"]
+    # un seul ffmpeg pour tout encoder, un seul pour tout décoder : bien moins de calcul
+    encode = ["-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", paths["wav"]]
+    inputs, decode = [], []
+    for i, q in enumerate(bitrates):
+        mp3 = os.path.join(folder, q + ".mp3")
+        encode += ["-ac", "2", "-ar", str(RATE), "-sample_fmt", "s16p", "-b:a", q, mp3]
+        inputs += ["-i", mp3]
+        decode += ["-map", str(i), "-ar", str(RATE), "-c:a", "pcm_s16le", paths[q]]
+    ffmpeg("-ss", str(start), "-t", str(SECONDS), "-i", game["source"], *encode)
+    game["step"] = 2
+    ffmpeg(*inputs, *decode)
+    game["step"] = 3
+    length = len(read_pcm(paths["wav"]))
     clips = {}
-    for step, quality in enumerate(random.sample(QUALITIES, len(QUALITIES))):
-        game["step"] = step
-        path = ref
-        if quality != "wav":
-            mp3, path = os.path.join(folder, "tmp.mp3"), os.path.join(folder, "dec.wav")
-            ffmpeg("-i", ref, "-b:a", quality, mp3)
-            ffmpeg("-i", mp3, "-ar", str(RATE), "-c:a", "pcm_s16le", path)
+    for quality in random.sample(QUALITIES, len(QUALITIES)):
         token = secrets.token_urlsafe(12)
-        write_blind(read_pcm(path), length, os.path.join(folder, token))
+        write_blind(read_pcm(paths[quality]), length, os.path.join(folder, token))
         clips[token] = quality
     return clips
 
@@ -126,11 +132,11 @@ def game():
 
 @app.post("/api/round")
 def api_round():
-    """Donne la manche en cours, ou la suivante pour la charger en avance."""
+    """Donne la manche en cours, ou une des suivantes pour la charger en avance."""
     game = current_game()
     current = game["round"] + 1
     number = (request.get_json(silent=True) or {}).get("number") or current
-    if number not in (current, current + 1) or number > ROUNDS:
+    if number not in range(current, ROUNDS + 1):
         abort(409)
     failed, rounds = game["failed"], game["rounds"]
     if len(rounds) < number:
@@ -144,7 +150,7 @@ def api_round():
 @app.get("/api/clip/<token>")
 def api_clip(token):
     game = current_game()
-    if not any(token in clips for clips in game["rounds"][:game["round"] + 2]):
+    if not any(token in clips for clips in game["rounds"]):
         abort(404)
     response = send_file(os.path.join(game["dir"], token), mimetype="application/octet-stream")
     response.headers["Cache-Control"] = "no-store"

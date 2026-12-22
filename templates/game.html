@@ -66,7 +66,7 @@ input[type=range]{accent-color:var(--blue);vertical-align:middle}
 <script>
 const TOTAL={{ total }}, L="ABCD", $=id=>document.getElementById(id);
 let gain, amp, ctx, ids=[], bufs=[], src, sel=0, playing=false, t0=0, pos=0, answered=false, done=false, history=[], busy=true;
-let qualities={}, verdictText="", next=null;
+let qualities={}, verdictText="", jobs={};
 
 async function api(url,body){
   const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
@@ -145,25 +145,28 @@ function fetchRound(number,ahead){
   job.promise=(async()=>{
     let r;
     while(!(r=await api("/api/round",{number})).ready){
-      report(`Preparing versions: ${r.step} of 4`,r.step);
+      report("Preparing your track.",r.step);
       await wait(500);
     }
-    ctx=ctx||new AudioContext({sampleRate:44100});
     let ready=0;
     const get=async id=>{
       const f=await fetch("/api/clip/"+id); if(!f.ok) throw new Error(f.status);
-      const buf=await ctx.decodeAudioData(await f.arrayBuffer());
+      const data=await f.arrayBuffer();
       report(`Loading versions: ${++ready} of ${r.clips.length}`,4+ready);
-      return buf;
+      return data;
     };
     let clips=[];
     // en avance : un fichier à la fois, pour ne pas retarder l'envoi d'une réponse
     if(ahead) for(const id of r.clips) clips.push(await get(id));
     else clips=await Promise.all(r.clips.map(get));
-    return {...r,bufs:clips};
+    return {...r,files:clips};
   })();
   job.promise.catch(()=>{}); // l'erreur est traitée quand le joueur arrive à cette manche
   return job;
+}
+// Pendant l'écoute, charge tous les rounds restants, l'un après l'autre.
+async function preload(number){
+  try{ for(;number<=TOTAL;number++) await (jobs[number]=fetchRound(number,true)).promise }catch(e){}
 }
 async function load(){
   busy=true; stop(); pos=0; bufs=[]; answered=false; qualities={}; verdictText="";
@@ -171,17 +174,20 @@ async function load(){
   $("play").disabled=$("go").disabled=$("out").disabled=true; $("go").textContent="Pick a version";
   try{
     const show=job=>{ job.visible=true; job.show(); $("bar").hidden=false; return job.promise };
-    const early=next; next=null;
+    const early=jobs[history.length+1];
     // si le chargement en avance a échoué, on réessaie une fois
     const r=early?await show(early).catch(()=>show(fetchRound())):await show(fetchRound());
-    ids=r.clips; bufs=r.bufs; $("bar").hidden=true;
+    ctx=ctx||new AudioContext({sampleRate:44100});
+    const decoded=await Promise.all(r.files.map(f=>ctx.decodeAudioData(f)));
+    delete jobs[r.number];
+    ids=r.clips; bufs=decoded; $("bar").hidden=true;
     // score déjà acquis si la page a été rechargée
     while(history.length<r.number-1) history.push(history.filter(Boolean).length<r.score);
     ids.forEach((_,i)=>{const b=document.createElement("button"); b.textContent=L[i]; b.onclick=()=>select(i); $("pads").append(b)});
     $("title").textContent=`Round ${r.number} of ${TOTAL}`;
     $("msg").textContent="One of these four is the WAV. Tap to compare: playback keeps its place.";
     $("play").disabled=false; busy=false; dots();
-    if(r.number<TOTAL) next=fetchRound(r.number+1,true);
+    if(!jobs[r.number+1]) preload(r.number+1);
   }catch(e){ $("bar").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
 }
 async function answer(){
