@@ -6,8 +6,10 @@
 <link rel="icon" href="{{ url_for('static', filename='alink.ico') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>
-.lead{font-size:1.15rem;margin-top:10px}
-.rules{margin-top:6px}
+.lead{font:clamp(1.25rem,5vw,1.5rem)/1.25 var(--black);margin-top:12px;text-wrap:balance}
+.rules{margin-top:18px;padding:16px;border:var(--line);border-radius:var(--radius);background:var(--blue-dark);color:#fff;font-size:1.125rem;line-height:1.4}
+.rules strong{font-family:var(--black);font-weight:400;color:var(--sun)}
+.phones{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-size:1rem}
 form{margin-top:22px;text-align:left}
 fieldset{border:0;margin:18px 0 0;padding:0;min-width:0}
 legend{padding:0;margin-bottom:8px}
@@ -42,7 +44,10 @@ footer a:hover{color:var(--blue-dark)}
 <main>
   <h1>Audiophile or Impostor?</h1>
   <p class="lead">Can you hear quality, or are you just pretending?</p>
-  <p class="rules">5 rounds, 4 versions each. Find the uncompressed one. Headphones recommended.</p>
+  <div class="rules">
+    <p><strong>5 rounds, 4 versions each.</strong> Find the uncompressed one.</p>
+    <p class="phones"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg>Headphones recommended</p>
+  </div>
   <form method="post" enctype="multipart/form-data">
     <div class="drop" id="drop">
       <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 6-1.6 1.6-3.3-3.3V16h-2.2V7.300L7.600 10.600 6 9zM4 15h2.200v3.800h11.600V15H20v6H4z"/></svg>

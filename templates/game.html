@@ -25,16 +25,13 @@ input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(-
 #pads button{position:relative;flex-direction:column;gap:4px;padding:12px 2px;height:116px;font:2.2rem/1 var(--black)}
 #pads button small{font:.875rem/1.15 var(--body)}
 #pads button.on{background:var(--ink);color:var(--sun);translate:3px 3px;box-shadow:none}
-#pads button.out:not(.on){background:transparent;box-shadow:none}
-#pads button.out span{opacity:.6;text-decoration:line-through}
 #pads button.good{background:var(--good);color:#fff}
 #pads button.bad{background:var(--bad);color:#fff}
 #pads button.revealed.on{translate:none;outline:4px solid var(--ink);outline-offset:3px}
 #pads button.revealed:not(.good):not(.bad).on{background:var(--paper);color:var(--ink)}
 #pads button.revealed:focus-visible{outline-color:var(--blue-dark)}
-#out{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:4px}
 /* au centre pour valider, glisse à droite une fois la réponse donnée */
-.action{text-align:left;margin-top:10px}
+.action{text-align:left;margin-top:22px}
 #go{position:relative;left:50%;transform:translateX(-50%);min-height:56px;transition:left .4s ease,transform .4s ease,translate var(--fast),box-shadow var(--fast)}
 #go.next{left:100%;transform:translateX(-100%)}
 .keys{font:.875rem var(--body);opacity:.8}
@@ -60,7 +57,6 @@ input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(-
     <span id="time">0:00</span>
   </div>
   <div id="pads" role="group" aria-label="Versions"></div>
-  <button id="out" disabled>Rule out</button>
   <div class="action"><button id="go" class="primary raised" disabled>Pick a version</button></div>
   <a class="btn primary raised" id="again" href="/" hidden>New track</a>
 </main>
@@ -79,10 +75,6 @@ const icon=ok=>`<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="tru
 function buildPads(ready){
   $("pads").innerHTML="";
   [...L].forEach((l,i)=>{const b=document.createElement("button"); b.className="raised"; b.innerHTML=`<span>${l}</span>`; b.disabled=!ready; b.onclick=()=>select(i); $("pads").append(b)});
-}
-function outLabel(){
-  const out=$("pads").children[sel].classList.contains("out");
-  label($("out"),`${out?"Bring back":"Rule out"} ${L[sel]}`,"x");
 }
 const now=()=>playing?(ctx.currentTime-t0)%bufs[sel].duration:pos;
 const label=(el,text,key)=>el.innerHTML=`${text} <span class="keys">(${key})</span>`;
@@ -122,14 +114,11 @@ function select(i){
   updatePads();
   if(answered){
     $("go").disabled=false;
-    $("out").disabled=true;
     return;
   }
   $("go").disabled=false;
-  $("out").disabled=false; outLabel();
   label($("go"),`Lock in ${L[i]} as the WAV`,"enter");
 }
-$("out").onclick=()=>{ if(!answered){ $("pads").children[sel].classList.toggle("out"); outLabel() } };
 function draw(){
   const c=$("wave").getContext("2d"), b=bufs[0];
   c.clearRect(0,0,600,70);
@@ -186,8 +175,8 @@ async function preload(number){
 }
 async function load(){
   busy=true; stop(); pos=0; bufs=[]; answered=false; qualities={}; verdictText="";
-  $("title").textContent="Loading…"; buildPads(false); dots(); $("out").textContent="Rule out"; $("out").style.visibility="";
-  $("play").disabled=$("go").disabled=$("out").disabled=true; $("go").textContent="Pick a version"; $("go").classList.remove("next");
+  $("title").textContent="Loading…"; buildPads(false); dots();
+  $("play").disabled=$("go").disabled=true; $("go").textContent="Pick a version"; $("go").classList.remove("next");
   try{
     const show=job=>{ job.visible=true; job.show(); $("bar").hidden=false; return job.promise };
     const early=jobs[history.length+1];
@@ -204,13 +193,13 @@ async function load(){
     $("msg").textContent="One of these four is the WAV. Tap to compare: playback keeps its place.";
     $("play").disabled=false; busy=false; dots();
     if(!jobs[r.number+1]) preload(r.number+1);
-  }catch(e){ $("bar").hidden=$("go").hidden=$("out").hidden=$("pads").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
+  }catch(e){ $("bar").hidden=$("go").hidden=$("pads").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
 }
 async function answer(){
   if(busy) return;
   if(answered){ if(done) location.href="/results"; else load(); return; }
   if($("go").disabled) return;
-  $("go").disabled=$("out").disabled=true; busy=true;
+  $("go").disabled=true; busy=true;
   try{
     const r=await api("/api/answer",{clip:ids[sel]});
     answered=true; done=r.done; qualities=r.qualities; history.push(r.correct); dots();
@@ -221,7 +210,7 @@ async function answer(){
       b.className="raised revealed "+(q==="wav"?"good":i===sel?"bad":"");
     });
     $("title").textContent=r.correct?"Golden ears":"Impostor!";
-    updatePads(); $("out").style.visibility="hidden";
+    updatePads();
     label($("go"),done?"See my results":"Next round","enter");
     $("go").insertAdjacentHTML("beforeend",' <span aria-hidden="true">→</span>');
     $("go").classList.add("next"); $("go").disabled=false;
@@ -238,14 +227,13 @@ $("wave").onkeydown=e=>{
 };
 addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.metaKey) return;
-  // Entrée et espace gardent leur rôle normal sur « Rule out » et « New track »
-  if((e.key==="Enter"||e.key===" ")&&e.target.closest?.("#out,#again")) return;
+  // Entrée et espace gardent leur rôle normal sur « New track »
+  if((e.key==="Enter"||e.key===" ")&&e.target.closest?.("#again")) return;
   // Entrée sur une case atteinte au clavier la choisit ; une seconde fois, elle valide
   const pad=[...$("pads").children].indexOf(e.target);
   if(e.key==="Enter"&&pad>=0&&!e.target.classList.contains("on")){ e.preventDefault(); select(pad); return }
   const i="abcd".indexOf(e.key.toLowerCase()), n="1234".indexOf(e.key), k=i>=0?i:n;
   if(k>=0&&bufs.length) select(k);
-  else if(e.key.toLowerCase()==="x"){ if(!$("out").disabled) $("out").click() }
   else if(e.key===" "){e.preventDefault(); $("play").click()}
   else if(e.key==="Enter"){e.preventDefault(); $("go").click()}
 });
