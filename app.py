@@ -7,6 +7,8 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 150 * 1024 * 1024
 
+# Adresse écrite sur l'image de score et dans le message partagé.
+SITE = "goldenearsonly.fr"
 SAMPLES = "static/sample_audio"
 WORK = tempfile.mkdtemp(prefix="goldenears_")
 ROUNDS, SECONDS, RATE = 5, 12, 44100
@@ -202,13 +204,16 @@ def results():
         success_rate=success_rate,
         average=average,
         luck=round(100 / len(QUALITIES)),
+        site=SITE,
     )
 
 def keep_awake():
-    while True:
-        time.sleep(14 * 60)
+    """Render endort le site après 15 min sans visite : il s'appelle lui-même par son adresse publique."""
+    url = os.environ.get("RENDER_EXTERNAL_URL")  # fournie par Render, absente en local
+    while url:
+        time.sleep(10 * 60)
         try:
-            requests.get("https://onrender.com", timeout=30)
+            requests.get(url, timeout=30)
         except requests.RequestException as error:
             print("keep_awake:", error)
 
