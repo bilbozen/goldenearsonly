@@ -7,7 +7,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>
 .score{font:clamp(4.5rem,20vw,7rem)/1 var(--black)}
-.comment{margin-top:8px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}
 .stat{background:var(--paper);border:var(--line);border-radius:var(--radius);padding:12px 6px}
 .stat.you{background:var(--ink);color:var(--sun)}
@@ -26,7 +25,7 @@ h2{font:1.15rem/1.2 var(--black);margin:28px 0 10px;text-align:left}
 <main>
   <p class="score">{{ score }}/{{ total }}</p>
   <h1>{{ "Audiophile" if score >= 4 else "Suspicious" if score >= 2 else "Impostor" }}</h1>
-  <p class="comment">{{ "You really do hear the difference." if score >= 4 else "Not bad, but some of that could be luck." if score >= 2 else "Guessing at random does about as well." }}</p>
+  <p class="lead">{{ "You really do hear the difference." if score >= 4 else "Not bad, but some of that could be luck." if score >= 2 else "Guessing at random does about as well." }}</p>
 
   <section class="stats" aria-label="Success rates">
     <div class="stat you">
