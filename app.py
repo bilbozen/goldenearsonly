@@ -1,7 +1,8 @@
-import itertools, os, queue, random, secrets, shutil, subprocess, tempfile, threading, time, wave
+import hmac, itertools, os, queue, random, secrets, shutil, subprocess, tempfile, threading, time, wave
 import numpy as np
+import psycopg
 import requests
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, abort, jsonify, make_response, redirect, render_template, request, send_file, session, url_for
 import storage
 
 app = Flask(__name__)
@@ -10,6 +11,9 @@ app.config["MAX_CONTENT_LENGTH"] = 150 * 1024 * 1024
 
 # Adresse écrite sur l'image de score et dans le message partagé.
 SITE = "goldenearsonly.fr"
+# Mot de passe de /stats, à définir dans Render : le code est public.
+STATS_PASSWORD = os.environ.get("STATS_PASSWORD", "").strip()
+WRONG_PASSWORDS = []  # heures des derniers essais ratés
 SAMPLES = "static/sample_audio"
 WORK = tempfile.mkdtemp(prefix="goldenears_")
 ROUNDS, SECONDS, RATE = 5, 12, 44100
@@ -211,6 +215,54 @@ def results():
         luck=round(100 / len(QUALITIES)),
         site=SITE,
     )
+
+def stats_key():
+    """Preuve de connexion gardée dans le cookie ; changer le mot de passe déconnecte tout le monde."""
+    return hmac.new(app.secret_key.encode(), STATS_PASSWORD.encode(), "sha256").hexdigest()
+
+def stats_page(state, code=200, **values):
+    response = make_response(render_template("stats.html", state=state, **values), code)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+@app.get("/stats")
+def stats():
+    if not STATS_PASSWORD:
+        return stats_page("no_password")
+    if not hmac.compare_digest(session.get("stats", ""), stats_key()):
+        return stats_page("login")
+    if not storage.URL:
+        return stats_page("no_database")
+    try:
+        data = storage.read_stats(ROUNDS)
+    except psycopg.Error as error:
+        print(f"stats: {type(error).__name__}", flush=True)  # sans le détail, qui peut contenir l'adresse
+        return stats_page("database_error", 503)
+    if not data["summary"]["answers"]:
+        return stats_page("empty")
+    for track in data["tracks"]:
+        track["name"] = os.path.splitext(track["track"])[0] if track["track"] else "Fichier du joueur"
+    return stats_page("ready", qualities=QUALITIES, luck=100 / len(QUALITIES), data=data)
+
+@app.post("/stats")
+def stats_login():
+    if not STATS_PASSWORD:
+        return redirect(url_for("stats"))
+    now = time.time()
+    WRONG_PASSWORDS[:] = [t for t in WRONG_PASSWORDS if now - t < 600]
+    if len(WRONG_PASSWORDS) >= 20:
+        return stats_page("login", 429, error="Trop d'essais ratés. Réessaie dans 10 minutes.")
+    if not hmac.compare_digest(request.form.get("password", "").strip().encode(), STATS_PASSWORD.encode()):
+        WRONG_PASSWORDS.append(now)
+        return stats_page("login", 401, error="Ce n'est pas le bon mot de passe.")
+    session["stats"] = stats_key()
+    return redirect(url_for("stats"))
+
+@app.post("/stats/logout")
+def stats_logout():
+    session.pop("stats", None)
+    return redirect(url_for("stats"))
 
 def keep_awake():
     """Render endort le site après 15 min sans visite : il s'appelle lui-même par son adresse publique."""
