@@ -4,73 +4,65 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Audiophile or Impostor?</title>
 <link rel="icon" href="{{ url_for('static', filename='alink.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>
-@font-face{font-family:Haas;src:url('/static/fonts/NHaasGroteskTXPro-55Rg.ttf')}
-@font-face{font-family:HaasBlack;src:url('/static/fonts/NEUEHAASDISPLAYBLACK.TTF')}
-:root{--blue:#4a76ab;--sun:#faf5ae;--ink:#1e1e1c}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:var(--blue);color:var(--ink);font:16px Haas,Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px}
-main{width:min(640px,100%);background:var(--sun);border:4px solid var(--ink);border-radius:24px;padding:24px;text-align:center}
-h1{font:clamp(2rem,8vw,3.2rem) HaasBlack,Impact,sans-serif;margin:0}
-button,.btn{font:inherit;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:12px 18px;cursor:pointer;text-decoration:none;display:inline-block}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
-#pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-#pads button{position:relative;padding:12px 2px;height:116px;font:2.2rem HaasBlack,Impact,sans-serif;transition:transform .08s,box-shadow .08s}
-#pads button small{display:block;font:.85rem Haas,Arial,sans-serif}
-#pads button.on{background:var(--ink);color:var(--sun)}
-#pads button.good{background:#2f9e56;color:#fff}
-#pads button.bad{background:#d9483b;color:#fff}
-#pads button.good.on,#pads button.bad.on,#pads button.revealed.on{
-  outline:4px solid var(--ink);
-  outline-offset:2px;
-  box-shadow:0 0 0 6px #fff;
-  transform:translateY(-3px);
-}
-#pads button.revealed:not(.good):not(.bad).on{background:#fff;color:var(--ink)}
-#pads button.revealed:not(.on){opacity:.62}
-#pads button .now-tag{
-  position:absolute;top:6px;left:50%;transform:translateX(-50%);
-  padding:1px 7px;border-radius:999px;background:var(--ink);color:var(--sun);
-  font:.68rem HaasBlack,Impact,sans-serif;letter-spacing:.03em;white-space:nowrap
-}
-canvas{width:100%;height:70px;cursor:pointer}
-#dots{font-size:1.6rem;letter-spacing:6px}
+#dots{list-style:none;display:flex;justify-content:center;gap:8px;margin:14px 0;padding:0}
+#dots li{display:grid;place-items:center;width:32px;height:32px;border:var(--line);border-radius:50%;background:var(--paper);font:.9rem/1 var(--black)}
+#dots li.now{background:var(--ink);color:var(--sun)}
+#dots li.good{background:var(--good);color:#fff}
+#dots li.bad{background:var(--bad);color:#fff}
+/* hauteurs réservées : rien ne saute entre le chargement, l'écoute et la réponse */
+#msg{min-height:3em}
+.track{position:relative;height:70px;margin:12px 0}
+.track progress{position:absolute;top:26px}
+canvas{display:block;width:100%;height:70px;cursor:pointer;border-radius:4px}
+.player{display:flex;align-items:center;gap:14px}
+#play{width:56px;height:56px;padding:0;border-radius:50%;background:var(--blue-dark);color:#fff;flex:none}
+.volume{display:flex;align-items:center;gap:8px;flex:1;min-width:0;max-width:240px}
+input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(--blue-dark);cursor:pointer}
+#time{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 14px}
+#pads button{position:relative;flex-direction:column;gap:4px;padding:12px 2px;height:116px;font:2.2rem/1 var(--black)}
+#pads button small{font:.875rem/1.15 var(--body)}
+#pads button.on{background:var(--ink);color:var(--sun);translate:3px 3px;box-shadow:none}
+#pads button.out:not(.on){background:transparent;box-shadow:none}
+#pads button.out span{opacity:.6;text-decoration:line-through}
+#pads button.good{background:var(--good);color:#fff}
+#pads button.bad{background:var(--bad);color:#fff}
+#pads button.revealed.on{translate:none;outline:4px solid var(--ink);outline-offset:3px}
+#pads button.revealed:not(.good):not(.bad).on{background:var(--paper);color:var(--ink)}
+#pads button.revealed:focus-visible{outline-color:var(--blue-dark)}
+#out{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:4px}
 /* au centre pour valider, glisse à droite une fois la réponse donnée */
-.action{text-align:left}
-#go{background:var(--ink);color:var(--sun);position:relative;left:50%;transform:translateX(-50%);transition:left .4s ease,transform .4s ease}
+.action{text-align:left;margin-top:10px}
+#go{position:relative;left:50%;transform:translateX(-50%);min-height:56px;transition:left .4s ease,transform .4s ease,translate var(--fast),box-shadow var(--fast)}
 #go.next{left:100%;transform:translateX(-100%)}
-@media(prefers-reduced-motion:reduce){ #go{transition:none} }
-.player{display:flex;align-items:center;gap:12px}
-#play{width:52px;height:52px;padding:0;border-radius:50%;background:var(--blue);display:grid;place-items:center;flex:none}
-#play:focus-visible{outline-color:var(--ink)}
-#play svg{width:24px;height:24px;fill:#fff}
-#pads button.out{opacity:.35;text-decoration:line-through}
-.tools{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
-progress{width:100%;height:14px;accent-color:var(--blue)}
-input[type=range]{accent-color:var(--blue);vertical-align:middle}
+.keys{font:.875rem var(--body);opacity:.8}
 @media(hover:none){.keys{display:none}}
+@media(max-width:359px){.player,.volume{gap:6px}#pads{gap:10px}}
 </style>
 </head>
 <body>
 <main>
   <h1 id="title">Loading…</h1>
-  <div id="dots"></div>
+  <ol id="dots" aria-label="Rounds"></ol>
   <p id="msg" aria-live="polite">Preparing your track.</p>
-  <progress id="bar" max="8" value="0" aria-label="Loading"></progress>
-  <canvas id="wave" width="600" height="70" aria-label="Waveform, click to seek"></canvas>
-  <div class="tools">
-    <div class="player">
-      <button id="play" aria-label="Play" title="Play (space)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
-      <label>Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label>
+  <div class="track">
+    <canvas id="wave" width="600" height="70" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"></canvas>
+    <progress id="bar" max="8" value="0" aria-label="Loading"></progress>
+  </div>
+  <div class="player">
+    <button id="play" aria-label="Play" title="Play (space)" disabled><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
+    <div class="volume">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zm11-1.500v9a5 5 0 0 0 0-9zm0-4.300v2.200a7 7 0 0 1 0 13.200v2.200a9 9 0 0 0 0-17.600z"/></svg>
+      <input type="range" id="vol" min="0" max="1" step="0.01" aria-label="Volume">
     </div>
     <span id="time">0:00</span>
-    <button id="out" disabled>Rule out <span class="keys">(x)</span></button>
   </div>
-  <div id="pads"></div>
-  <div class="action"><button id="go" disabled>Pick a version</button></div>
-  <a class="btn" id="again" href="/" hidden>New track</a>
+  <div id="pads" role="group" aria-label="Versions"></div>
+  <button id="out" disabled>Rule out</button>
+  <div class="action"><button id="go" class="primary raised" disabled>Pick a version</button></div>
+  <a class="btn primary raised" id="again" href="/" hidden>New track</a>
 </main>
 <script>
 const TOTAL={{ total }}, L="ABCD", $=id=>document.getElementById(id);
@@ -81,6 +73,16 @@ async function api(url,body){
   const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
   if(!r.ok) throw new Error(r.status);
   return r.json();
+}
+const icon=ok=>`<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="${ok?"M9 19.500L2 12.500l2.800-2.800L9 13.900 19.200 3.700 22 6.500z":"M5.500 2.700L12 9.200l6.500-6.500 2.800 2.800L14.800 12l6.500 6.500-2.800 2.800L12 14.800l-6.500 6.500-2.800-2.800L9.200 12 2.700 5.500z"}"/></svg>`;
+// Les quatre cases sont là dès le chargement, inactives, pour garder leur place.
+function buildPads(ready){
+  $("pads").innerHTML="";
+  [...L].forEach((l,i)=>{const b=document.createElement("button"); b.className="raised"; b.innerHTML=`<span>${l}</span>`; b.disabled=!ready; b.onclick=()=>select(i); $("pads").append(b)});
+}
+function outLabel(){
+  const out=$("pads").children[sel].classList.contains("out");
+  label($("out"),`${out?"Bring back":"Rule out"} ${L[sel]}`,"x");
 }
 const now=()=>playing?(ctx.currentTime-t0)%bufs[sel].duration:pos;
 const label=(el,text,key)=>el.innerHTML=`${text} <span class="keys">(${key})</span>`;
@@ -97,17 +99,9 @@ function updatePads(){
     const isCurrent=sel===j;
     b.classList.toggle("on",isCurrent);
     b.setAttribute("aria-pressed",String(isCurrent));
-    const old=b.querySelector(".now-tag");
-    if(old) old.remove();
-    if(answered && isCurrent){
-      const tag=document.createElement("span");
-      tag.className="now-tag";
-      tag.textContent="Listening";
-      b.append(tag);
-    }
   });
   if(answered && ids[sel]){
-    $("msg").textContent=`${verdictText} Listening: ${L[sel]} — ${formatQ(qualities[ids[sel]])}.`;
+    $("msg").textContent=`${verdictText} Now playing ${L[sel]}, ${formatQ(qualities[ids[sel]])}.`;
   }
 }
 // fondu de 15 ms : pas de "clic" au changement de version
@@ -132,10 +126,10 @@ function select(i){
     return;
   }
   $("go").disabled=false;
-  $("out").disabled=false;
+  $("out").disabled=false; outLabel();
   label($("go"),`Lock in ${L[i]} as the WAV`,"enter");
 }
-$("out").onclick=()=>{ if(!answered) $("pads").children[sel].classList.toggle("out"); };
+$("out").onclick=()=>{ if(!answered){ $("pads").children[sel].classList.toggle("out"); outLabel() } };
 function draw(){
   const c=$("wave").getContext("2d"), b=bufs[0];
   c.clearRect(0,0,600,70);
@@ -147,9 +141,17 @@ function draw(){
     }
   }
   $("time").textContent=b?`0:${String(Math.floor(now())).padStart(2,"0")} / 0:${Math.round(b.duration)}`:"0:00";
+  const second=String(Math.floor(now()));
+  if(b&&$("wave").getAttribute("aria-valuenow")!==second) $("wave").setAttribute("aria-valuenow",second);
   requestAnimationFrame(draw);
 }
-function dots(){ $("dots").textContent=Array.from({length:TOTAL},(_,i)=>history[i]===undefined?"○":history[i]?"●":"✕").join(""); }
+function dots(){
+  $("dots").innerHTML=Array.from({length:TOTAL},(_,i)=>{
+    const known=history[i]!==undefined, ok=history[i], current=!answered&&i===history.length;
+    const state=known?(ok?"found":"missed"):current?"current":"to play";
+    return `<li class="${known?(ok?"good":"bad"):current?"now":""}" role="img" aria-label="Round ${i+1}: ${state}">${known?icon(ok):i+1}</li>`;
+  }).join("");
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 // Une manche en cours de chargement. show() n'affiche la progression que si le joueur l'attend.
 function fetchRound(number,ahead){
@@ -184,7 +186,7 @@ async function preload(number){
 }
 async function load(){
   busy=true; stop(); pos=0; bufs=[]; answered=false; qualities={}; verdictText="";
-  $("title").textContent="Loading…"; $("pads").innerHTML="";
+  $("title").textContent="Loading…"; buildPads(false); dots(); $("out").textContent="Rule out"; $("out").style.visibility="";
   $("play").disabled=$("go").disabled=$("out").disabled=true; $("go").textContent="Pick a version"; $("go").classList.remove("next");
   try{
     const show=job=>{ job.visible=true; job.show(); $("bar").hidden=false; return job.promise };
@@ -197,12 +199,12 @@ async function load(){
     ids=r.clips; bufs=decoded; $("bar").hidden=true;
     // score déjà acquis si la page a été rechargée
     while(history.length<r.number-1) history.push(history.filter(Boolean).length<r.score);
-    ids.forEach((_,i)=>{const b=document.createElement("button"); b.textContent=L[i]; b.onclick=()=>select(i); $("pads").append(b)});
+    buildPads(true);
     $("title").textContent=`Round ${r.number} of ${TOTAL}`;
     $("msg").textContent="One of these four is the WAV. Tap to compare: playback keeps its place.";
     $("play").disabled=false; busy=false; dots();
     if(!jobs[r.number+1]) preload(r.number+1);
-  }catch(e){ $("bar").hidden=$("go").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
+  }catch(e){ $("bar").hidden=$("go").hidden=$("out").hidden=$("pads").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
 }
 async function answer(){
   if(busy) return;
@@ -212,14 +214,14 @@ async function answer(){
   try{
     const r=await api("/api/answer",{clip:ids[sel]});
     answered=true; done=r.done; qualities=r.qualities; history.push(r.correct); dots();
-    verdictText=r.correct?"You found the WAV.":`You picked ${formatQ(qualities[ids[sel]])}.`;
+    verdictText=r.correct?"You found the WAV.":`You picked ${formatQ(qualities[ids[sel]])}. The WAV was ${L[ids.findIndex(id=>qualities[id]==="wav")]}.`;
     [...$("pads").children].forEach((b,i)=>{
       const q=qualities[ids[i]];
-      b.innerHTML=`${L[i]}<small>${formatQ(q)}</small>`;
-      b.className="revealed "+(q==="wav"?"good":i===sel?"bad":"");
+      b.innerHTML=`${q==="wav"?icon(true):i===sel?icon(false):""}<span>${L[i]}</span><small>${formatQ(q)}</small>`;
+      b.className="raised revealed "+(q==="wav"?"good":i===sel?"bad":"");
     });
     $("title").textContent=r.correct?"Golden ears":"Impostor!";
-    updatePads();
+    updatePads(); $("out").style.visibility="hidden";
     label($("go"),done?"See my results":"Next round","enter");
     $("go").insertAdjacentHTML("beforeend",' <span aria-hidden="true">→</span>');
     $("go").classList.add("next"); $("go").disabled=false;
@@ -228,9 +230,19 @@ async function answer(){
 }
 $("go").onclick=answer;
 $("play").onclick=()=>{ if(!busy) playing?stop():start() };
-$("wave").onclick=e=>{ if(busy) return; const was=playing; stop(); pos=e.offsetX/e.target.clientWidth*bufs[0].duration; if(was) start() };
+function seek(to){ if(busy) return; const was=playing, d=bufs[0].duration; stop(); pos=(to%d+d)%d; if(was) start() }
+$("wave").onclick=e=>{ if(!busy) seek(e.offsetX/e.target.clientWidth*bufs[0].duration) };
+$("wave").onkeydown=e=>{
+  const by={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
+  if(by&&!busy){ e.preventDefault(); seek(now()+by) }
+};
 addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.metaKey) return;
+  // Entrée et espace gardent leur rôle normal sur « Rule out » et « New track »
+  if((e.key==="Enter"||e.key===" ")&&e.target.closest?.("#out,#again")) return;
+  // Entrée sur une case atteinte au clavier la choisit ; une seconde fois, elle valide
+  const pad=[...$("pads").children].indexOf(e.target);
+  if(e.key==="Enter"&&pad>=0&&!e.target.classList.contains("on")){ e.preventDefault(); select(pad); return }
   const i="abcd".indexOf(e.key.toLowerCase()), n="1234".indexOf(e.key), k=i>=0?i:n;
   if(k>=0&&bufs.length) select(k);
   else if(e.key.toLowerCase()==="x"){ if(!$("out").disabled) $("out").click() }

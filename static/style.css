@@ -1,0 +1,33 @@
+@font-face{font-family:Haas;src:url('fonts/NHaasGroteskTXPro-55Rg.ttf');font-display:swap}
+@font-face{font-family:HaasBlack;src:url('fonts/NEUEHAASDISPLAYBLACK.TTF');font-display:swap}
+:root{
+  --blue:#4a76ab;--blue-dark:#345a88;--sun:#faf5ae;--ink:#1e1e1c;--paper:#fff;--good:#1f7a40;--bad:#bd352a;
+  --body:Haas,Arial,sans-serif;--black:HaasBlack,Impact,sans-serif;
+  --line:3px solid var(--ink);--radius:12px;--shadow:4px 4px 0 var(--ink);--fast:.15s ease-out;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--blue);color:var(--ink);font:16px/1.5 var(--body);display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px 22px 22px 16px}
+main{width:min(640px,100%);background:var(--sun);border:4px solid var(--ink);border-radius:24px;box-shadow:6px 6px 0 var(--ink);padding:24px;text-align:center}
+h1{font:clamp(2rem,8vw,3.2rem)/1.05 var(--black);margin:0;text-wrap:balance}
+p{margin:0;text-wrap:pretty}
+svg{fill:currentColor;flex:none}
+:focus-visible{outline:4px solid var(--blue-dark);outline-offset:3px}
+button,.btn{font:inherit;line-height:1.2;min-height:48px;border:var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);padding:10px 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation;transition:translate var(--fast),box-shadow var(--fast),background-color var(--fast)}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--ink);color:var(--sun);font:1.15rem/1.2 var(--black)}
+/* le bouton s'enfonce quand on appuie */
+.raised:not(:disabled){box-shadow:var(--shadow)}
+.primary.raised:not(:disabled){box-shadow:4px 4px 0 var(--blue)}
+.raised:active:not(:disabled){translate:3px 3px}
+.raised:active:not(:disabled),.primary.raised:active:not(:disabled){box-shadow:none}
+@media(hover:hover){
+  .raised:hover:not(:disabled):not(:active){translate:-1px -1px}
+  .primary:hover:not(:disabled){background:#35352f}
+}
+progress{appearance:none;display:block;width:100%;height:18px;border:var(--line);border-radius:999px;background:var(--paper);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--paper)}
+progress::-webkit-progress-value{background:var(--blue);transition:width .3s ease-out}
+progress::-moz-progress-bar{background:var(--blue)}
+@media(max-width:359px){body{padding:8px 14px 14px 8px} main{padding:20px 14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,progress::-webkit-progress-value{transition:none!important;animation:none!important}}

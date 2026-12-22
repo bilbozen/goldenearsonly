@@ -4,71 +4,118 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Audiophile or Impostor?</title>
 <link rel="icon" href="{{ url_for('static', filename='alink.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>
-@font-face{font-family:Haas;src:url('/static/fonts/NHaasGroteskTXPro-55Rg.ttf')}
-@font-face{font-family:HaasBlack;src:url('/static/fonts/NEUEHAASDISPLAYBLACK.TTF')}
-:root{--blue:#4a76ab;--sun:#faf5ae;--ink:#1e1e1c}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--blue);color:var(--ink);font:16px Haas,Arial,sans-serif;display:grid;place-items:center;padding:16px}
-main{width:min(640px,100%);background:var(--sun);border:4px solid var(--ink);border-radius:24px;padding:24px;text-align:center}
-h1{font:clamp(2rem,8vw,3.2rem) HaasBlack,Impact,sans-serif;margin:0}
-button,.btn{font:inherit;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:12px 18px;cursor:pointer;text-decoration:none;display:inline-block}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
-#pads{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
-#pads button{height:110px;font:2.2rem HaasBlack,Impact,sans-serif}
-#pads button small{display:block;font:.85rem Haas,Arial,sans-serif}
-#pads button.on{background:var(--ink);color:var(--sun)}
-#pads button.good{background:#2f9e56;color:#fff}
-#pads button.bad{background:#d9483b;color:#fff}
-canvas{width:100%;height:70px;cursor:pointer}
-#dots{font-size:1.6rem;letter-spacing:6px}
-.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-h2{font-size:1.15rem;font-weight:400}
-label{display:block;text-align:left;margin:14px 0 6px}
-input,select{font:inherit;width:100%;padding:10px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
-input::file-selector-button{font:inherit;border:0;border-radius:8px;background:var(--ink);color:var(--sun);padding:6px 12px;margin-right:10px;cursor:pointer}
-input:focus-visible,select:focus-visible,a:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
-form button{width:100%;margin-top:20px;background:var(--ink);color:var(--sun);font:1.3rem HaasBlack,Impact,sans-serif}
-nav{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:20px}
-nav a{color:var(--ink);font-size:1.9rem}
-nav a:hover{color:var(--blue)}
-.logo{width:90px;margin-top:12px;transition:transform .6s}
+.lead{font-size:1.15rem;margin-top:10px}
+.rules{margin-top:6px}
+form{margin-top:22px;text-align:left}
+fieldset{border:0;margin:18px 0 0;padding:0;min-width:0}
+legend{padding:0;margin-bottom:8px}
+/* le champ fichier couvre toute la zone : clic et glisser-déposer marchent sans script */
+.drop{position:relative;display:flex;align-items:center;gap:14px;min-height:84px;padding:14px 16px;border:3px dashed var(--ink);border-radius:var(--radius);background:var(--paper);transition:background-color var(--fast)}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:focus-within:has(:focus-visible){outline:4px solid var(--blue-dark);outline-offset:3px}
+.drop.over,.drop:hover{background:#f1f5fa}
+.drop.filled{border-style:solid;background:var(--ink);color:var(--sun)}
+.drop div{min-width:0}
+.drop strong{display:block;font:1.1rem/1.3 var(--black);overflow-wrap:anywhere}
+.tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.track{position:relative;display:grid;place-items:center;text-align:center;min-height:56px;padding:8px 4px;border:var(--line);border-radius:var(--radius);background:var(--paper);line-height:1.2;cursor:pointer;transition:background-color var(--fast)}
+.track input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.name{white-space:nowrap}
+.track:hover{background:#f1f5fa}
+.track:has(:checked){background:var(--ink);color:var(--sun)}
+.track:has(:focus-visible){outline:4px solid var(--blue-dark);outline-offset:3px}
+#error{display:flex;gap:8px;align-items:center;margin-top:14px;color:var(--bad)}
+#error:empty{display:none}
+#sending{margin-top:18px}
+#start{width:100%;margin-top:18px;min-height:56px;font-size:1.3rem}
+footer{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:22px}
+footer a{display:grid;place-items:center;min-width:44px;min-height:48px;color:var(--ink);border-radius:var(--radius);transition:color var(--fast)}
+footer a:hover{color:var(--blue-dark)}
+.logo{display:block;width:72px;height:auto;margin-right:4px;transition:transform .6s}
 .logo:hover{transform:rotate(360deg)}
-@media(prefers-reduced-motion:reduce){.logo{transition:none}}
+@media(max-width:359px){.tracks{grid-template-columns:1fr}.track{min-height:48px}}
 </style>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body>
 <main>
   <h1>Audiophile or Impostor?</h1>
-  <h2>Can you hear quality, or are you just pretending?</h2>
-  <p>5 rounds, 4 versions each. Find the uncompressed one. Headphones recommended.</p>
+  <p class="lead">Can you hear quality, or are you just pretending?</p>
+  <p class="rules">5 rounds, 4 versions each. Find the uncompressed one. Headphones recommended.</p>
   <form method="post" enctype="multipart/form-data">
-    <label for="file">Upload your own track (WAV, FLAC or AIFF)</label>
-    <input type="file" id="file" name="file" accept=".wav,.flac,.aiff">
-    <label for="server_file">Or pick a preloaded one</label>
-    <select id="server_file" name="server_file">
-      <option value="">-- None --</option>
-            <option value="yAs x Dis-Louis - Losing Control Master 4424.wav">😎 yAs & Dis-Louis 😎</option>
-            <option value="CD Rom - Twisted Mind.wav">🥵 CD Rom 🥵</option>
-            <option value="A-Link - Voie Privée Du Bosquet (134 kmh) 4424.wav">📞 A-Link 📞</option>
-    </select>
-    <button id="start">Start the test</button>
+    <div class="drop" id="drop">
+      <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 6-1.6 1.6-3.3-3.3V16h-2.2V7.300L7.600 10.600 6 9zM4 15h2.200v3.800h11.600V15H20v6H4z"/></svg>
+      <div>
+        <label for="file"><strong id="name">Upload your own track</strong></label>
+        <span id="hint">WAV, FLAC or AIFF, up to 150 MB</span>
+      </div>
+      <input type="file" id="file" name="file" accept=".wav,.flac,.aiff" aria-describedby="hint error">
+    </div>
+    <fieldset>
+      <legend>Or play with one of these</legend>
+      <div class="tracks">
+        <label class="track"><input type="radio" name="server_file" value="yAs x Dis-Louis - Losing Control Master 4424.wav"><span>yAs &amp; <span class="name">Dis-Louis</span></span></label>
+        <label class="track"><input type="radio" name="server_file" value="CD Rom - Twisted Mind.wav">CD Rom</label>
+        <label class="track"><input type="radio" name="server_file" value="A-Link - Voie Privée Du Bosquet (134 kmh) 4424.wav">A-Link</label>
+      </div>
+    </fieldset>
+    <p id="error" role="alert"></p>
+    <progress id="sending" max="100" value="0" aria-label="Upload" hidden></progress>
+    <button id="start" class="primary raised">Start the test</button>
   </form>
-  <nav><a href="https://instagram.com/alink.wav" target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram" aria-hidden="true"></i></a><a href="https://open.spotify.com/artist/7op6hbVUTqh0C6Z94E2EYk" target="_blank" rel="noopener" aria-label="Spotify"><i class="fab fa-spotify" aria-hidden="true"></i></a><a href="https://soundcloud.com/a-linkk" target="_blank" rel="noopener" aria-label="SoundCloud"><i class="fab fa-soundcloud" aria-hidden="true"></i></a><a href="mailto:aurelien@labelaffairerecords.com" aria-label="Email"><i class="fas fa-envelope" aria-hidden="true"></i></a></nav>
-  <a href="https://soundcloud.com/labelaffairerecords/gerand-blanc-une-autre-histoire-a-link-fast-furious-edit?si=e04936290de94382934f085042f8c38c&utm_source=clipboard&utm_medium=text&utm_campaign=social_sharing" target="_blank" rel="noopener noreferrer"><img class="logo" src="{{ url_for('static', filename='aurel_color2.png') }}" alt="A-Link"></a>
+  <footer>
+    <a href="https://soundcloud.com/labelaffairerecords/gerand-blanc-une-autre-histoire-a-link-fast-furious-edit?si=e04936290de94382934f085042f8c38c&utm_source=clipboard&utm_medium=text&utm_campaign=social_sharing" target="_blank" rel="noopener noreferrer"><img class="logo" src="{{ url_for('static', filename='aurel_color2.webp') }}" width="240" height="280" alt="A-Link"></a>
+    <a href="https://instagram.com/alink.wav" target="_blank" rel="noopener" aria-label="Instagram"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg></a>
+    <a href="https://open.spotify.com/artist/7op6hbVUTqh0C6Z94E2EYk" target="_blank" rel="noopener" aria-label="Spotify"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg></a>
+    <a href="https://soundcloud.com/a-linkk" target="_blank" rel="noopener" aria-label="SoundCloud"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.999 14.165c-.052 1.796-1.612 3.169-3.4 3.169h-8.18a.68.68 0 0 1-.675-.683V7.862a.747.747 0 0 1 .452-.724s.75-.513 2.333-.513a5.364 5.364 0 0 1 2.763.755 5.433 5.433 0 0 1 2.57 3.54c.282-.08.574-.121.868-.12.884 0 1.73.358 2.347.992s.948 1.49.922 2.373ZM10.721 8.421c.247 2.98.427 5.697 0 8.672a.264.264 0 0 1-.53 0c-.395-2.946-.22-5.718 0-8.672a.264.264 0 0 1 .53 0ZM9.072 9.448c.285 2.659.37 4.986-.006 7.655a.277.277 0 0 1-.55 0c-.331-2.63-.256-5.02 0-7.655a.277.277 0 0 1 .556 0Zm-1.663-.257c.27 2.726.39 5.171 0 7.904a.266.266 0 0 1-.532 0c-.38-2.69-.257-5.21 0-7.904a.266.266 0 0 1 .532 0Zm-1.647.77a26.108 26.108 0 0 1-.008 7.147.272.272 0 0 1-.542 0 27.955 27.955 0 0 1 0-7.147.275.275 0 0 1 .55 0Zm-1.67 1.769c.421 1.865.228 3.5-.029 5.388a.257.257 0 0 1-.514 0c-.21-1.858-.398-3.549 0-5.389a.272.272 0 0 1 .543 0Zm-1.655-.273c.388 1.897.26 3.508-.01 5.412-.026.28-.514.283-.54 0-.244-1.878-.347-3.54-.01-5.412a.283.283 0 0 1 .56 0Zm-1.668.911c.4 1.268.257 2.292-.026 3.572a.257.257 0 0 1-.514 0c-.241-1.262-.354-2.312-.023-3.572a.283.283 0 0 1 .563 0Z"/></svg></a>
+    <a href="mailto:aurelien@labelaffairerecords.com" aria-label="Email"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v1.500l-10 6.300L2 6.500zM2 9l10 6.300L22 9v10H2z"/></svg></a>
+  </footer>
 </main>
 <script>
-const $=id=>document.getElementById(id), file=$("file"), list=$("server_file"), btn=$("start");
-file.onchange=()=>{
-  const big=file.files[0]?.size>150*1024*1024;
-  file.setCustomValidity(big?"This file is over 150 MB. Pick a smaller one.":""); file.reportValidity();
-  if(file.files.length) list.value="" };
-list.onchange=()=>{ if(list.value){ file.value=""; file.setCustomValidity("") } };
-document.querySelector("form").onsubmit=()=>{ btn.disabled=true; btn.textContent=file.files.length?"Uploading your track…":"Loading…" };
-// bouton réactivé si on revient avec la flèche retour
-addEventListener("pageshow",()=>{ btn.disabled=false; btn.textContent="Start the test" });
+const $=id=>document.getElementById(id), file=$("file"), btn=$("start"), form=document.querySelector("form");
+const MAX=150*1024*1024, picked=()=>form.querySelector("[name=server_file]:checked");
+let sending=null;
+function fail(text){ $("error").textContent=text }
+function showFile(){
+  const f=file.files[0];
+  $("drop").classList.toggle("filled",!!f);
+  $("name").textContent=f?f.name:"Upload your own track";
+  $("hint").textContent=f?`${(f.size/1048576).toFixed(1)} MB. Pick another file`:"WAV, FLAC or AIFF, up to 150 MB";
+}
+function problem(){
+  const f=file.files[0];
+  if(!f) return picked()?"":"Upload a track or pick one of the three to start.";
+  if(!/\.(wav|flac|aiff)$/i.test(f.name)) return "This format isn't supported. Pick a WAV, FLAC or AIFF file.";
+  return f.size>MAX?"This file is over 150 MB. Pick a smaller one.":"";
+}
+file.onchange=()=>{ showFile(); if(file.files.length&&picked()) picked().checked=false; fail(file.files.length?problem():"") };
+form.querySelectorAll("[name=server_file]").forEach(r=>r.onchange=()=>{ file.value=""; showFile(); fail("") });
+["dragenter","dragover"].forEach(n=>$("drop").addEventListener(n,()=>$("drop").classList.add("over")));
+["dragleave","drop"].forEach(n=>$("drop").addEventListener(n,()=>$("drop").classList.remove("over")));
+function ready(){ sending=null; btn.disabled=false; btn.textContent="Start the test"; $("sending").hidden=true }
+form.onsubmit=e=>{
+  e.preventDefault();
+  if(sending) return;
+  const text=problem(); fail(text);
+  if(text) return;
+  const upload=file.files.length>0, x=sending=new XMLHttpRequest();
+  btn.disabled=true; btn.textContent=upload?"Uploading your track…":"Loading…";
+  $("sending").value=0; $("sending").hidden=!upload;
+  x.upload.onprogress=p=>{
+    if(!upload||!p.lengthComputable) return;
+    const done=Math.round(100*p.loaded/p.total);
+    $("sending").value=done; btn.textContent=done<100?`Uploading your track: ${done}%`:"Checking your track…";
+  };
+  x.onload=()=>{
+    if(x.status===200) return location.href="/game";
+    ready(); fail(x.status===400?x.responseText:x.status===413?"This file is over 150 MB. Pick a smaller one.":"The server didn't respond properly. Try again.");
+  };
+  x.onerror=()=>{ ready(); fail("The connection dropped. Check your network and try again.") };
+  x.open("POST","/"); x.send(new FormData(form));
+};
+// état remis à jour si on revient avec la flèche retour
+addEventListener("pageshow",()=>{ ready(); showFile() });
 </script>
 </body>
 </html>
