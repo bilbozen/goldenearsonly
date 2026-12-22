@@ -12,7 +12,8 @@
 #dots li.good{background:var(--good);color:#fff}
 #dots li.bad{background:var(--bad);color:#fff}
 /* hauteurs réservées : rien ne saute entre le chargement, l'écoute et la réponse */
-#msg{min-height:3em}
+#msg{min-height:2.5em;display:grid;place-items:center}
+#help{min-height:5.1em;padding:12px 14px;font-size:1rem;display:grid;place-items:center}
 .track{position:relative;height:70px;margin:12px 0}
 .track progress{position:absolute;top:26px}
 canvas{display:block;width:100%;height:70px;cursor:pointer;border-radius:4px}
@@ -43,7 +44,7 @@ input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(-
 <main>
   <h1 id="title">Loading…</h1>
   <ol id="dots" aria-label="Rounds"></ol>
-  <p id="msg" aria-live="polite">Preparing your track.</p>
+  <p id="msg" class="lead" aria-live="polite">Preparing your track.</p>
   <div class="track">
     <canvas id="wave" width="600" height="70" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"></canvas>
     <progress id="bar" max="8" value="0" aria-label="Loading"></progress>
@@ -56,6 +57,7 @@ input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(-
     </div>
     <span id="time">0:00</span>
   </div>
+  <div id="help" class="rules" aria-live="polite"><p></p></div>
   <div id="pads" role="group" aria-label="Versions"></div>
   <div class="action"><button id="go" class="primary raised" disabled>Pick a version</button></div>
   <a class="btn primary raised" id="again" href="/" hidden>New track</a>
@@ -85,6 +87,9 @@ function playIcon(){
   $("play").setAttribute("aria-label",text); $("play").title=text+" (space)";
   $("play").querySelector("path").setAttribute("d",playing?"M6 4h4v16H6zM14 4h4v16h-4z":"M7 4v16l13-8z");
 }
+// encadré au-dessus des lettres : ce qu'on entend, puis quoi faire
+const help=(strong,text)=>$("help").firstElementChild.innerHTML=`<strong>${strong}</strong> ${text}`;
+const EACH="Each letter plays the same clip in a different quality.";
 const formatQ=q=>q==="wav"?"WAV":"MP3 "+q;
 try{ $("vol").value=localStorage.getItem("vol")??0.8 }catch(e){ $("vol").value=0.8 }
 $("vol").oninput=()=>{ if(gain) gain.gain.value=$("vol").value; try{localStorage.setItem("vol",$("vol").value)}catch(e){} };
@@ -95,7 +100,8 @@ function updatePads(){
     b.setAttribute("aria-pressed",String(isCurrent));
   });
   if(answered && ids[sel]){
-    $("msg").textContent=`${verdictText} Now playing ${L[sel]}, ${formatQ(qualities[ids[sel]])}.`;
+    $("msg").textContent=verdictText;
+    help(`Now playing ${L[sel]}: ${formatQ(qualities[ids[sel]])}.`,"Tap the other letters to hear the difference.");
   }
 }
 // fondu de 15 ms : pas de "clic" au changement de version
@@ -121,6 +127,7 @@ function select(i){
     return;
   }
   $("go").disabled=false;
+  help(`You're hearing version ${L[i]}.`,"Every other letter plays the same clip in a different quality.");
   label($("go"),`Lock in ${L[i]} as the WAV`,"enter");
 }
 function draw(){
@@ -179,7 +186,7 @@ async function preload(number){
 }
 async function load(){
   busy=true; stop(); pos=0; bufs=[]; answered=false; qualities={}; verdictText="";
-  $("title").textContent="Loading…"; buildPads(false); dots();
+  help(EACH,"Tap one to listen, then compare."); $("title").textContent="Loading…"; buildPads(false); dots();
   $("play").disabled=$("go").disabled=true; $("go").textContent="Pick a version"; $("go").classList.remove("next");
   try{
     const show=job=>{ job.visible=true; job.show(); $("bar").hidden=false; return job.promise };
@@ -194,10 +201,10 @@ async function load(){
     while(history.length<r.number-1) history.push(history.filter(Boolean).length<r.score);
     buildPads(true);
     $("title").textContent=`Round ${r.number} of ${TOTAL}`;
-    $("msg").textContent="One of these four is the WAV. Tap to compare: playback keeps its place.";
+    $("msg").textContent="Which letter is the WAV?";
     $("play").disabled=false; busy=false; dots();
     if(!jobs[r.number+1]) preload(r.number+1);
-  }catch(e){ $("bar").hidden=$("go").hidden=$("pads").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
+  }catch(e){ $("bar").hidden=$("go").hidden=$("pads").hidden=$("help").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
 }
 async function answer(){
   if(busy) return;
