@@ -1,4 +1,4 @@
-import os, random, secrets, shutil, subprocess, tempfile, threading, time, wave
+import itertools, os, queue, random, secrets, shutil, subprocess, tempfile, threading, time, wave
 from array import array
 import requests
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
@@ -15,6 +15,9 @@ QUALITIES = ["wav", "320k", "128k", "64k"]
 GAMES = {}
 STATS = {"total_score": 0, "total_rounds": 0}
 LOCK = threading.Lock()
+# Manches à préparer : les premières manches passent devant celles des parties déjà lancées.
+JOBS = queue.PriorityQueue()
+ORDER = itertools.count()
 
 def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
@@ -46,7 +49,8 @@ def make_round(game):
            "-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", ref)
     length = len(read_pcm(ref))
     clips = {}
-    for quality in random.sample(QUALITIES, len(QUALITIES)):
+    for step, quality in enumerate(random.sample(QUALITIES, len(QUALITIES))):
+        game["step"] = step
         path = ref
         if quality != "wav":
             mp3, path = os.path.join(folder, "tmp.mp3"), os.path.join(folder, "dec.wav")
@@ -56,6 +60,24 @@ def make_round(game):
         write_blind(read_pcm(path), length, os.path.join(folder, token))
         clips[token] = quality
     return clips
+
+def prepare_rounds():
+    """Prépare les manches en arrière-plan, une à la fois, pendant que le joueur écoute."""
+    while True:
+        number, _, key = JOBS.get()
+        game = GAMES.get(key)
+        if not game:
+            continue
+        try:
+            clips = make_round(game)
+        except Exception as error:
+            print("prepare_rounds:", error)
+            game["failed"] = True
+            continue
+        game["step"] = 0
+        game["rounds"].append(clips)
+        if number + 1 < ROUNDS:
+            JOBS.put((number + 1, next(ORDER), key))
 
 def current_game():
     game = GAMES.get(session.get("game"))
@@ -91,8 +113,9 @@ def index():
     GAMES[key] = {
         "dir": folder, "source": source, "duration": length,
         "created": time.time(), "round": 0, "score": 0,
-        "clips": None, "last_clips": None, "last_result": None, "picks": []
+        "rounds": [], "step": 0, "failed": False, "last_result": None, "picks": []
     }
+    JOBS.put((0, next(ORDER), key))
     return redirect(url_for("game"))
 
 @app.route("/game")
@@ -103,20 +126,25 @@ def game():
 
 @app.post("/api/round")
 def api_round():
+    """Donne la manche en cours, ou la suivante pour la charger en avance."""
     game = current_game()
-    with LOCK:
-        if game["round"] >= ROUNDS:
-            abort(409)
-        if game["clips"] is None:  # recharger la page ne régénère pas la manche
-            game["clips"] = make_round(game)
-    return jsonify(number=game["round"] + 1, score=game["score"],
-                   clips=list(game["clips"]))
+    current = game["round"] + 1
+    number = (request.get_json(silent=True) or {}).get("number") or current
+    if number not in (current, current + 1) or number > ROUNDS:
+        abort(409)
+    failed, rounds = game["failed"], game["rounds"]
+    if len(rounds) < number:
+        if failed:
+            abort(500)
+        # réponse immédiate : attendre ici bloquerait le serveur pour les autres joueurs
+        step = game["step"] if len(rounds) == number - 1 else 0
+        return jsonify(ready=False, step=step), 202
+    return jsonify(ready=True, number=number, score=game["score"], clips=list(rounds[number - 1]))
 
 @app.get("/api/clip/<token>")
 def api_clip(token):
     game = current_game()
-    allowed = (game["clips"] or {}) | (game["last_clips"] or {})
-    if token not in allowed:
+    if not any(token in clips for clips in game["rounds"][:game["round"] + 2]):
         abort(404)
     response = send_file(os.path.join(game["dir"], token), mimetype="application/octet-stream")
     response.headers["Cache-Control"] = "no-store"
@@ -127,19 +155,16 @@ def api_answer():
     game = current_game()
     token = (request.get_json(silent=True) or {}).get("clip")
     with LOCK:
-        clips = game["clips"]
-        if not clips:
-            if game["last_clips"] and token in game["last_clips"]:
-                return jsonify(game["last_result"])
+        done, rounds = game["round"], game["rounds"]
+        if done and token in rounds[done - 1]:  # réponse déjà reçue
+            return jsonify(game["last_result"])
+        if done >= len(rounds) or token not in rounds[done]:
             abort(409)
-        if token not in clips:
-            abort(409)
+        clips = rounds[done]
         correct = clips[token] == "wav"
         game["score"] += correct
         game["picks"].append(clips[token])
         game["round"] += 1
-        game["last_clips"] = clips
-        game["clips"] = None
         STATS["total_score"] += correct
         STATS["total_rounds"] += 1
         result = {
@@ -180,6 +205,7 @@ def keep_awake():
             print("keep_awake:", error)
 
 threading.Thread(target=keep_awake, daemon=True).start()
+threading.Thread(target=prepare_rounds, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8050)))
