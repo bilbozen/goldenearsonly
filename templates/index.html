@@ -89,7 +89,7 @@ footer a:hover{color:var(--blue-dark)}
             <label for="file"><strong id="name">Choose a file</strong></label>
             <span id="hint">WAV, FLAC or AIFF, up to 150 MB</span>
           </div>
-          <input type="file" id="file" name="file" accept=".wav,.flac,.aiff" aria-describedby="hint error">
+          <input type="file" id="file" name="file" accept=".wav,.flac,.aiff,.aif" aria-describedby="hint error">
         </div>
       </section>
       <span class="or">OR</span>
@@ -128,7 +128,7 @@ function showFile(){
 function problem(){
   const f=file.files[0];
   if(!f) return picked()?"":"Upload your track or pick one of ours to start.";
-  if(!/\.(wav|flac|aiff)$/i.test(f.name)) return "This format isn't supported. Pick a WAV, FLAC or AIFF file.";
+  if(!/\.(wav|flac|aiff?)$/i.test(f.name)) return "This format isn't supported. Pick a WAV, FLAC or AIFF file.";
   return f.size>MAX?"This file is over 150 MB. Pick a smaller one.":"";
 }
 file.onchange=()=>{ showFile(); if(file.files.length&&picked()) picked().checked=false; fail(file.files.length?problem():"") };
