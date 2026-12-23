@@ -140,7 +140,7 @@ function draw(){
       c.fillStyle=x/150<p?"#4a76ab":"#1e1e1c"; c.fillRect(x*4,35-m*34,3,Math.max(2,m*68));
     }
   }
-  $("time").textContent=b?`0:${String(Math.floor(now())).padStart(2,"0")} / 0:${Math.round(b.duration)}`:"0:00";
+  $("time").textContent=b?`0:${String(Math.floor(now())).padStart(2,"0")} / 0:${String(Math.round(b.duration)).padStart(2,"0")}`:"0:00";
   const second=String(Math.floor(now()));
   if(b&&$("wave").getAttribute("aria-valuenow")!==second) $("wave").setAttribute("aria-valuenow",second);
   requestAnimationFrame(draw);
@@ -184,6 +184,11 @@ function fetchRound(number,ahead){
 async function preload(number){
   try{ for(;number<=TOTAL;number++) await (jobs[number]=fetchRound(number,true)).promise }catch(e){}
 }
+function interrupted(){
+  stop(); busy=true;
+  $("bar").hidden=$("go").hidden=$("pads").hidden=$("help").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true;
+  $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false;
+}
 async function load(){
   busy=true; stop(); pos=0; bufs=[]; answered=false; qualities={}; verdictText="";
   help(EACH,"Tap one to listen, then compare."); $("title").textContent="Loading…"; buildPads(false); dots();
@@ -198,13 +203,13 @@ async function load(){
     delete jobs[r.number];
     ids=r.clips; bufs=decoded; $("bar").hidden=true;
     // score déjà acquis si la page a été rechargée
-    while(history.length<r.number-1) history.push(history.filter(Boolean).length<r.score);
+    if(history.length<r.number-1) history=r.history;
     buildPads(true);
     $("title").textContent=`Round ${r.number} of ${TOTAL}`;
     $("msg").textContent="Which letter is the WAV?";
     $("play").disabled=false; busy=false; dots();
     if(!jobs[r.number+1]) preload(r.number+1);
-  }catch(e){ $("bar").hidden=$("go").hidden=$("pads").hidden=$("help").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true; $("title").textContent="Game interrupted"; $("msg").textContent="Start again with a new track."; $("again").hidden=false; }
+  }catch(e){ interrupted() }
 }
 async function answer(){
   if(busy) return;
@@ -213,19 +218,24 @@ async function answer(){
   $("go").disabled=true; busy=true;
   try{
     const r=await api("/api/answer",{clip:ids[sel]});
+    const chosen=ids.indexOf(r.picked); // la réponse gardée par le serveur, si un premier envoi était passé
     answered=true; done=r.done; qualities=r.qualities; history.push(r.correct); dots();
-    verdictText=r.correct?"You found the WAV.":`You picked ${formatQ(qualities[ids[sel]])}. The WAV was ${L[ids.findIndex(id=>qualities[id]==="wav")]}.`;
+    verdictText=r.correct?"You found the WAV.":`You picked ${formatQ(qualities[r.picked])}. The WAV was ${L[ids.findIndex(id=>qualities[id]==="wav")]}.`;
     [...$("pads").children].forEach((b,i)=>{
       const q=qualities[ids[i]];
-      b.innerHTML=`${q==="wav"?icon(true):i===sel?icon(false):""}<span>${L[i]}</span><small>${formatQ(q)}</small>`;
-      b.className="raised revealed "+(q==="wav"?"good":i===sel?"bad":"");
+      b.innerHTML=`${q==="wav"?icon(true):i===chosen?icon(false):""}<span>${L[i]}</span><small>${formatQ(q)}</small>`;
+      b.className="raised revealed "+(q==="wav"?"good":i===chosen?"bad":"");
     });
     $("title").textContent=r.correct?"Golden ears":"Impostor!";
     updatePads();
     label($("go"),done?"See my results":"Next round","enter");
     $("go").insertAdjacentHTML("beforeend",' <span aria-hidden="true">→</span>');
     $("go").classList.add("next"); $("go").disabled=false;
-  }catch(e){ $("msg").textContent="Answer not sent. Try again."; $("go").disabled=false; }
+  }catch(e){
+    // partie effacée, ou remplacée par une autre lancée dans un nouvel onglet
+    if(["409","410"].includes(e.message)) return interrupted();
+    $("msg").textContent="Answer not sent. Try again."; $("go").disabled=false;
+  }
   busy=false;
 }
 $("go").onclick=answer;

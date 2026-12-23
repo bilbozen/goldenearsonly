@@ -30,7 +30,7 @@ Use headphones if you can. For a fair test, upload a lossless file: a WAV conver
 - **Making the versions.** For each round, FFmpeg cuts a random clip from the track, encodes it to the three MP3 bitrates, then decodes them back to WAV.
 - **Keeping it blind.** All four files have the same format, the same size and a random name. A tiny layer of noise (±1 on the 16-bit scale) makes every file unique, so the browser's network tab doesn't reveal the answer.
 - **Avoiding waits.** The server prepares the next rounds in the background, and the browser loads them while you listen.
-- **Your uploads.** Uploaded tracks are only kept in temporary storage. Once a game is more than an hour old, its files are deleted the next time someone starts a game.
+- **Your uploads.** Uploaded tracks are only kept in temporary storage. Once a game has been idle for more than an hour, its files are deleted the next time someone starts a game.
 
 The backend is Python with Flask and NumPy. The frontend is plain HTML, CSS and JavaScript, with the Web Audio API for playback and no build step.
 

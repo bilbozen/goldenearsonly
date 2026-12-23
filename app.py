@@ -18,6 +18,8 @@ SAMPLES = "static/sample_audio"
 WORK = tempfile.mkdtemp(prefix="goldenears_")
 ROUNDS, SECONDS, RATE = 5, 12, 44100
 QUALITIES = ["wav", "320k", "128k", "64k"]
+# LAME baisse le volume à 95 % aux petits débits : on le remet au niveau du WAV pour un test équitable.
+GAIN = {"128k": 1 / 0.95, "64k": 1 / 0.95}
 # État gardé côté serveur : le cookie ne contient qu'un identifiant de partie.
 GAMES = {}
 STATS = {"total_score": 0, "total_rounds": 0}
@@ -27,11 +29,12 @@ JOBS = queue.PriorityQueue()
 ORDER = itertools.count()
 
 def ffmpeg(*args):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
+    # délai maximum : un fichier qui bloque ffmpeg arrêterait la préparation pour tous les joueurs
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args], check=True, timeout=120)
 
 def duration(path):
     out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                   "-of", "csv=p=0", path])
+                                   "-of", "csv=p=0", path], timeout=60)
     return float(out)
 
 def read_pcm(path):
@@ -55,13 +58,14 @@ def make_round(game):
     paths = {q: os.path.join(folder, q + ".wav") for q in QUALITIES}
     bitrates = [q for q in QUALITIES if q != "wav"]
     # un seul ffmpeg pour tout encoder, un seul pour tout décoder : bien moins de calcul
-    encode = ["-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", paths["wav"]]
+    # -map 0:a:0 : le son seul, sans la pochette
+    encode = ["-map", "0:a:0", "-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", paths["wav"]]
     inputs, decode = [], []
     for i, q in enumerate(bitrates):
         mp3 = os.path.join(folder, q + ".mp3")
-        encode += ["-ac", "2", "-ar", str(RATE), "-sample_fmt", "s16p", "-b:a", q, mp3]
+        encode += ["-map", "0:a:0", "-ac", "2", "-ar", str(RATE), "-sample_fmt", "s16p", "-b:a", q, mp3]
         inputs += ["-i", mp3]
-        decode += ["-map", str(i), "-ar", str(RATE), "-c:a", "pcm_s16le", paths[q]]
+        decode += ["-map", str(i), "-af", f"volume={GAIN.get(q, 1)}", "-ar", str(RATE), "-c:a", "pcm_s16le", paths[q]]
     ffmpeg("-ss", str(start), "-t", str(SECONDS), "-i", game["source"], *encode)
     game["step"] = 2
     ffmpeg(*inputs, *decode)
@@ -96,31 +100,38 @@ def current_game():
     game = GAMES.get(session.get("game"))
     if not game:
         abort(410)
+    game["seen"] = time.time()
     return game
+
+def body():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
 
 def cleanup():
     for key, game in list(GAMES.items()):
-        if time.time() - game["created"] > 3600:
+        if time.time() - game["seen"] > 3600:
             shutil.rmtree(game["dir"], ignore_errors=True)
             GAMES.pop(key, None)
 
 @app.route("/", methods=["GET", "POST"])
 def index():
-    if request.method == "GET":
+    if request.method != "POST":  # GET, ou HEAD des outils de surveillance
         return render_template("index.html")
     cleanup()
     upload, chosen = request.files.get("file"), request.form.get("server_file")
     folder = tempfile.mkdtemp(dir=WORK)
-    if upload and upload.filename.lower().endswith((".wav", ".flac", ".aiff")):
+    if upload and upload.filename.lower().endswith((".wav", ".flac", ".aiff", ".aif")):
         source = os.path.join(folder, "source" + os.path.splitext(upload.filename)[1].lower())
         upload.save(source)
     elif chosen and chosen in os.listdir(SAMPLES):
         source = os.path.join(SAMPLES, chosen)
     else:
+        shutil.rmtree(folder, ignore_errors=True)
         return "Upload a WAV, FLAC or AIFF file, or pick a preloaded one.", 400
     try:
         length = duration(source)
-    except (subprocess.CalledProcessError, ValueError):
+    except (subprocess.SubprocessError, ValueError):
+        shutil.rmtree(folder, ignore_errors=True)
         return "This file can't be read as audio. Try another one.", 400
     session["game"] = key = secrets.token_urlsafe(16)
     # identifiant à part pour la base : celui du cookie donne accès à la partie
@@ -128,7 +139,7 @@ def index():
     storage.save_game(saved_id, chosen if source.startswith(SAMPLES) else None)
     GAMES[key] = {
         "id": saved_id, "dir": folder, "source": source, "duration": length,
-        "created": time.time(), "round": 0, "score": 0,
+        "seen": time.time(), "round": 0, "score": 0,
         "rounds": [], "step": 0, "failed": False, "last_result": None, "picks": []
     }
     JOBS.put((0, next(ORDER), key))
@@ -147,7 +158,7 @@ def api_round():
     """Donne la manche en cours, ou une des suivantes pour la charger en avance."""
     game = current_game()
     current = game["round"] + 1
-    number = (request.get_json(silent=True) or {}).get("number") or current
+    number = body().get("number") or current
     if number not in range(current, ROUNDS + 1):
         abort(409)
     failed, rounds = game["failed"], game["rounds"]
@@ -157,7 +168,7 @@ def api_round():
         # réponse immédiate : attendre ici bloquerait le serveur pour les autres joueurs
         step = game["step"] if len(rounds) == number - 1 else 0
         return jsonify(ready=False, step=step), 202
-    return jsonify(ready=True, number=number, score=game["score"], clips=list(rounds[number - 1]))
+    return jsonify(ready=True, number=number, history=[pick == "wav" for pick in game["picks"]], clips=list(rounds[number - 1]))
 
 @app.get("/api/clip/<token>")
 def api_clip(token):
@@ -171,7 +182,7 @@ def api_clip(token):
 @app.post("/api/answer")
 def api_answer():
     game = current_game()
-    token = (request.get_json(silent=True) or {}).get("clip")
+    token = str(body().get("clip"))
     with LOCK:
         done, rounds = game["round"], game["rounds"]
         if done and token in rounds[done - 1]:  # réponse déjà reçue
@@ -280,9 +291,22 @@ def add_totals(score, rounds):
         STATS["total_score"] += score
         STATS["total_rounds"] += rounds
 
-storage.start(add_totals)
-threading.Thread(target=keep_awake, daemon=True).start()
-threading.Thread(target=prepare_rounds, daemon=True).start()
+BACKGROUND = threading.Event()
+
+@app.before_request
+def start_background():
+    """Lance les fils d'arrière-plan à la première visite, dans le processus qui répond aux joueurs.
+
+    Lancés dès l'import, ils resteraient dans le processus principal de gunicorn quand Render ajoute
+    --preload : aucune manche ne serait préparée et aucune réponse gardée.
+    """
+    with LOCK:
+        if BACKGROUND.is_set():
+            return
+        BACKGROUND.set()
+    storage.start(add_totals)
+    threading.Thread(target=keep_awake, daemon=True).start()
+    threading.Thread(target=prepare_rounds, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8050)))
