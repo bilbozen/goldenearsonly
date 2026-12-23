@@ -180,10 +180,6 @@ function fetchRound(number,ahead){
   job.promise.catch(()=>{}); // l'erreur est traitée quand le joueur arrive à cette manche
   return job;
 }
-// Pendant l'écoute, charge tous les rounds restants, l'un après l'autre.
-async function preload(number){
-  try{ for(;number<=TOTAL;number++) await (jobs[number]=fetchRound(number,true)).promise }catch(e){}
-}
 function interrupted(){
   stop(); busy=true;
   $("bar").hidden=$("go").hidden=$("pads").hidden=$("help").hidden=document.querySelector(".player").hidden=document.querySelector(".track").hidden=true;
@@ -208,7 +204,8 @@ async function load(){
     $("title").textContent=`Round ${r.number} of ${TOTAL}`;
     $("msg").textContent="Which letter is the WAV?";
     $("play").disabled=false; busy=false; dots();
-    if(!jobs[r.number+1]) preload(r.number+1);
+    // pendant l'écoute, charge la manche suivante, et elle seule : chacune pèse plus de 8 Mo
+    if(r.number<TOTAL&&!jobs[r.number+1]) jobs[r.number+1]=fetchRound(r.number+1,true);
   }catch(e){ interrupted() }
 }
 async function answer(){

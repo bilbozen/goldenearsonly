@@ -27,9 +27,9 @@ Use headphones if you can. For a fair test, upload a lossless file: a WAV conver
 
 ## How it works
 
-- **Making the versions.** For each round, FFmpeg cuts a random clip from the track, encodes it to the three MP3 bitrates, then decodes them back to WAV.
+- **Making the versions.** For an uploaded track, FFmpeg cuts a random clip for each round, encodes it to the three MP3 bitrates, then decodes them back to WAV. The built-in tracks are already encoded in `sample_mp3/`, so their rounds are cut instantly from all four versions.
 - **Keeping it blind.** All four files have the same format, the same size and a random name. A tiny layer of noise (±1 on the 16-bit scale) makes every file unique, so the browser's network tab doesn't reveal the answer.
-- **Avoiding waits.** The server prepares the next rounds in the background, and the browser loads them while you listen.
+- **Avoiding waits.** Games on the built-in tracks are ready at once, however many people play. Rounds from uploaded tracks are prepared one at a time in the background, starting with the players who have no round ready. The browser loads the next round while you listen.
 - **Your uploads.** Uploaded tracks are only kept in temporary storage. Once a game has been idle for more than an hour, its files are deleted the next time someone starts a game.
 
 The backend is Python with Flask and NumPy. The frontend is plain HTML, CSS and JavaScript, with the Web Audio API for playback and no build step.
@@ -67,10 +67,14 @@ With a database, the app stores the date of each game, which of the site's track
 The live site runs on [Render](https://render.com). To serve the app with Gunicorn:
 
 ```bash
-gunicorn --workers 1 --threads 8 --bind 0.0.0.0:8050 app:app
+gunicorn --workers 1 --threads 32 --timeout 120 --bind 0.0.0.0:8050 app:app
 ```
 
 Keep a single worker: games in progress live in the memory of one process, so a second worker would not find them.
+
+### Adding a built-in track
+
+Put the WAV file in `static/sample_audio/`, add it to the list in `templates/index.html`, then run the app locally and open the home page: its MP3 versions are created in `sample_mp3/`. Commit both.
 
 ## Project structure
 
@@ -79,6 +83,7 @@ Keep a single worker: games in progress live in the memory of one process, so a 
 | `app.py` | Routes, audio processing and game logic |
 | `storage.py` | Saves and reads results in Postgres |
 | `templates/` | Home, game, results and statistics pages |
+| `sample_mp3/` | MP3 versions of the built-in tracks |
 | `static/` | Styles, fonts, images and the three built-in tracks |
 
 ## Credits

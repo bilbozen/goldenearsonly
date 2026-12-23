@@ -1,4 +1,4 @@
-import hmac, itertools, os, queue, random, secrets, shutil, subprocess, tempfile, threading, time, wave
+import hmac, io, os, random, secrets, shutil, subprocess, tempfile, threading, time, wave
 import numpy as np
 import psycopg
 import requests
@@ -15,6 +15,8 @@ SITE = "goldenearsonly.fr"
 STATS_PASSWORD = os.environ.get("STATS_PASSWORD", "").strip()
 WRONG_PASSWORDS = []  # heures des derniers essais ratés
 SAMPLES = "static/sample_audio"
+# MP3 des morceaux du site, encodés une fois pour toutes et gardés dans le dépôt.
+SAMPLES_MP3 = "sample_mp3"
 WORK = tempfile.mkdtemp(prefix="goldenears_")
 ROUNDS, SECONDS, RATE = 5, 12, 44100
 QUALITIES = ["wav", "320k", "128k", "64k"]
@@ -24,9 +26,11 @@ GAIN = {"128k": 1 / 0.95, "64k": 1 / 0.95}
 GAMES = {}
 STATS = {"total_score": 0, "total_rounds": 0}
 LOCK = threading.Lock()
-# Manches à préparer : les premières manches passent devant celles des parties déjà lancées.
-JOBS = queue.PriorityQueue()
-ORDER = itertools.count()
+# Réveille la préparation des manches quand une partie arrive ou avance.
+WAKE = threading.Condition()
+# Son des morceaux du site, décodé dans chaque qualité : leurs manches se découpent sans ffmpeg.
+SAMPLE_PCM = {}
+SAMPLE_LOCK = threading.Lock()
 
 def ffmpeg(*args):
     # délai maximum : un fichier qui bloque ffmpeg arrêterait la préparation pour tous les joueurs
@@ -41,50 +45,101 @@ def read_pcm(path):
     with wave.open(path, "rb") as w:
         return np.frombuffer(w.readframes(w.getnframes()), "<i2")
 
-def write_blind(pcm, length, path):
-    """Même taille pour tous, plus un bruit inaudible (±1 LSB) unique par fichier."""
-    out = np.zeros(length, np.int32)
+def blind(pcm, length):
+    """Fichier WAV de même taille pour tous, plus un bruit inaudible (±1 LSB) unique par fichier."""
+    out = np.zeros(length, "<i2")
     pcm = pcm[:length]
     out[:len(pcm)] = pcm
-    out += np.frombuffer(os.urandom(length), np.uint8) % 3
-    out -= 1
-    with wave.open(path, "wb") as w:
+    np.clip(out, -32767, 32766, out=out)  # laisse la place du bruit
+    out += np.random.default_rng().integers(-1, 2, length, dtype=np.int8)
+    data = io.BytesIO()
+    with wave.open(data, "wb") as w:
         w.setparams((2, 2, RATE, 0, "NONE", ""))
-        w.writeframes(np.clip(out, -32768, 32767).astype("<i2").tobytes())
+        w.writeframes(out)
+    return data.getvalue()
+
+def encode(source, wav, mp3s, *cut):
+    # un seul ffmpeg pour tout encoder, un seul pour tout décoder : bien moins de calcul
+    # -map 0:a:0 : le son seul, sans la pochette
+    outputs = ["-map", "0:a:0", "-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", wav]
+    for q, mp3 in mp3s.items():
+        outputs += ["-map", "0:a:0", "-ac", "2", "-ar", str(RATE), "-sample_fmt", "s16p", "-b:a", q, mp3]
+    ffmpeg(*cut, "-i", source, *outputs)
+
+def decode(mp3s, folder):
+    inputs, outputs = [], []
+    for i, (q, mp3) in enumerate(mp3s.items()):
+        inputs += ["-i", mp3]
+        outputs += ["-map", str(i), "-af", f"volume={GAIN.get(q, 1)}", "-ar", str(RATE), "-c:a", "pcm_s16le",
+                    os.path.join(folder, q + ".wav")]
+    ffmpeg(*inputs, *outputs)
+
+def new_clips():
+    return {secrets.token_urlsafe(12): quality for quality in random.sample(QUALITIES, len(QUALITIES))}
 
 def make_round(game):
     folder = game["dir"]
     start = random.uniform(0, max(0, game["duration"] - SECONDS))
-    paths = {q: os.path.join(folder, q + ".wav") for q in QUALITIES}
-    bitrates = [q for q in QUALITIES if q != "wav"]
-    # un seul ffmpeg pour tout encoder, un seul pour tout décoder : bien moins de calcul
-    # -map 0:a:0 : le son seul, sans la pochette
-    encode = ["-map", "0:a:0", "-ac", "2", "-ar", str(RATE), "-c:a", "pcm_s16le", paths["wav"]]
-    inputs, decode = [], []
-    for i, q in enumerate(bitrates):
-        mp3 = os.path.join(folder, q + ".mp3")
-        encode += ["-map", "0:a:0", "-ac", "2", "-ar", str(RATE), "-sample_fmt", "s16p", "-b:a", q, mp3]
-        inputs += ["-i", mp3]
-        decode += ["-map", str(i), "-af", f"volume={GAIN.get(q, 1)}", "-ar", str(RATE), "-c:a", "pcm_s16le", paths[q]]
-    ffmpeg("-ss", str(start), "-t", str(SECONDS), "-i", game["source"], *encode)
+    mp3s = {q: os.path.join(folder, q + ".mp3") for q in QUALITIES if q != "wav"}
+    encode(game["source"], os.path.join(folder, "wav.wav"), mp3s, "-ss", str(start), "-t", str(SECONDS))
     game["step"] = 2
-    ffmpeg(*inputs, *decode)
+    decode(mp3s, folder)
     game["step"] = 3
-    length = len(read_pcm(paths["wav"]))
-    clips = {}
-    for quality in random.sample(QUALITIES, len(QUALITIES)):
-        token = secrets.token_urlsafe(12)
-        write_blind(read_pcm(paths[quality]), length, os.path.join(folder, token))
-        clips[token] = quality
+    pcm = {q: read_pcm(os.path.join(folder, q + ".wav")) for q in QUALITIES}
+    clips = new_clips()
+    for token, quality in clips.items():
+        with open(os.path.join(folder, token), "wb") as f:
+            f.write(blind(pcm[quality], len(pcm["wav"])))
     return clips
 
+def load_sample(name):
+    """Son d'un morceau du site dans chaque qualité, décodé une seule fois.
+
+    Un nouveau morceau est encodé ici au premier chargement : lancer l'app en local, puis ajouter
+    ses MP3 au dépôt, évite de refaire ce calcul à chaque démarrage du site.
+    """
+    with SAMPLE_LOCK:
+        if name not in SAMPLE_PCM:
+            source, folder = os.path.join(SAMPLES, name), tempfile.mkdtemp(dir=WORK)
+            store = os.path.join(SAMPLES_MP3, os.path.splitext(name)[0])
+            mp3s = {q: os.path.join(store, q + ".mp3") for q in QUALITIES if q != "wav"}
+            wav = os.path.join(folder, "wav.wav")
+            try:
+                if all(os.path.exists(mp3) for mp3 in mp3s.values()):
+                    encode(source, wav, {})
+                else:
+                    os.makedirs(store, exist_ok=True)
+                    encode(source, wav, mp3s)
+                decode(mp3s, folder)
+                SAMPLE_PCM[name] = {q: read_pcm(os.path.join(folder, q + ".wav")) for q in QUALITIES}
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
+        return SAMPLE_PCM[name]
+
+def load_samples():
+    for name in sorted(os.listdir(SAMPLES)):
+        try:
+            load_sample(name)
+        except Exception as error:
+            print("load_samples:", error, flush=True)
+
+def sample_clip(game, index, quality):
+    pcm, frames = load_sample(game["sample"]), SECONDS * RATE
+    total = len(pcm["wav"]) // 2
+    first = int(game["starts"][index] * max(0, total - frames))
+    return blind(pcm[quality][2 * first:2 * (first + frames)], 2 * min(frames, total))
+
+def next_game():
+    """La partie la plus pressée : celle dont le joueur a le moins de manches d'avance, puis la plus ancienne."""
+    waiting = [g for g in list(GAMES.values()) if len(g["rounds"]) < ROUNDS and not g["failed"]]
+    return min(waiting, key=lambda g: (len(g["rounds"]) - g["round"], g["since"]), default=None)
+
 def prepare_rounds():
-    """Prépare les manches en arrière-plan, une à la fois, pendant que le joueur écoute."""
+    """Prépare en arrière-plan, une à la fois, les manches des morceaux envoyés par les joueurs."""
     while True:
-        number, _, key = JOBS.get()
-        game = GAMES.get(key)
-        if not game:
-            continue
+        with WAKE:
+            while not (game := next_game()):
+                WAKE.wait()
         try:
             clips = make_round(game)
         except Exception as error:
@@ -92,9 +147,8 @@ def prepare_rounds():
             game["failed"] = True
             continue
         game["step"] = 0
+        game["since"] = time.time()
         game["rounds"].append(clips)
-        if number + 1 < ROUNDS:
-            JOBS.put((number + 1, next(ORDER), key))
 
 def current_game():
     game = GAMES.get(session.get("game"))
@@ -110,7 +164,8 @@ def body():
 def cleanup():
     for key, game in list(GAMES.items()):
         if time.time() - game["seen"] > 3600:
-            shutil.rmtree(game["dir"], ignore_errors=True)
+            if game["dir"]:
+                shutil.rmtree(game["dir"], ignore_errors=True)
             GAMES.pop(key, None)
 
 @app.route("/", methods=["GET", "POST"])
@@ -119,30 +174,37 @@ def index():
         return render_template("index.html")
     cleanup()
     upload, chosen = request.files.get("file"), request.form.get("server_file")
-    folder = tempfile.mkdtemp(dir=WORK)
+    folder = sample = source = None
+    length = 0
     if upload and upload.filename.lower().endswith((".wav", ".flac", ".aiff", ".aif")):
+        folder = tempfile.mkdtemp(dir=WORK)
         source = os.path.join(folder, "source" + os.path.splitext(upload.filename)[1].lower())
         upload.save(source)
+        try:
+            length = duration(source)
+        except (subprocess.SubprocessError, ValueError):
+            shutil.rmtree(folder, ignore_errors=True)
+            return "This file can't be read as audio. Try another one.", 400
     elif chosen and chosen in os.listdir(SAMPLES):
-        source = os.path.join(SAMPLES, chosen)
+        sample = chosen
     else:
-        shutil.rmtree(folder, ignore_errors=True)
         return "Upload a WAV, FLAC or AIFF file, or pick a preloaded one.", 400
-    try:
-        length = duration(source)
-    except (subprocess.SubprocessError, ValueError):
-        shutil.rmtree(folder, ignore_errors=True)
-        return "This file can't be read as audio. Try another one.", 400
     session["game"] = key = secrets.token_urlsafe(16)
     # identifiant à part pour la base : celui du cookie donne accès à la partie
     saved_id = secrets.token_urlsafe(12)
-    storage.save_game(saved_id, chosen if source.startswith(SAMPLES) else None)
-    GAMES[key] = {
-        "id": saved_id, "dir": folder, "source": source, "duration": length,
-        "seen": time.time(), "round": 0, "score": 0,
+    storage.save_game(saved_id, sample)
+    now = time.time()
+    game = {
+        "id": saved_id, "dir": folder, "source": source, "duration": length, "sample": sample,
+        "seen": now, "since": now, "round": 0, "score": 0,
         "rounds": [], "step": 0, "failed": False, "last_result": None, "picks": []
     }
-    JOBS.put((0, next(ORDER), key))
+    if sample:  # rien à calculer : toutes les manches sont prêtes tout de suite
+        game["starts"] = [random.random() for _ in range(ROUNDS)]
+        game["rounds"] = [new_clips() for _ in range(ROUNDS)]
+    with WAKE:
+        GAMES[key] = game
+        WAKE.notify()
     return redirect(url_for("game"))
 
 @app.route("/game")
@@ -173,9 +235,14 @@ def api_round():
 @app.get("/api/clip/<token>")
 def api_clip(token):
     game = current_game()
-    if not any(token in clips for clips in game["rounds"]):
+    index = next((i for i, clips in enumerate(game["rounds"]) if token in clips), None)
+    if index is None:
         abort(404)
-    response = send_file(os.path.join(game["dir"], token), mimetype="application/octet-stream")
+    if game["sample"]:
+        response = make_response(sample_clip(game, index, game["rounds"][index][token]))
+        response.mimetype = "application/octet-stream"
+    else:
+        response = send_file(os.path.join(game["dir"], token), mimetype="application/octet-stream")
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -306,6 +373,7 @@ def start_background():
         BACKGROUND.set()
     storage.start(add_totals)
     threading.Thread(target=keep_awake, daemon=True).start()
+    threading.Thread(target=load_samples, daemon=True).start()
     threading.Thread(target=prepare_rounds, daemon=True).start()
 
 if __name__ == "__main__":
