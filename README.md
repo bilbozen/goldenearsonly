@@ -6,16 +6,16 @@ A blind listening test in the browser: find the uncompressed version of a track 
 
 ### [Play at goldenearsonly.fr](https://goldenearsonly.fr)
 
-[![Audiophile or Impostor? A blind listening test by A-Link](static/preview.jpg)](https://goldenearsonly.fr)
+[![Audiophile or Impostor? A blind listening test by A-Link](site/static/preview.jpg)](https://goldenearsonly.fr)
 
 ## How to play
 
-1. Upload your own track (WAV, FLAC or AIFF, up to 150 MB) or pick one of the three on the site.
+1. Choose your own track (WAV, FLAC or AIFF) or pick one of the three on the site.
 2. Each round plays a 12-second clip in four versions, labelled A to D: the uncompressed WAV and MP3s at 320, 128 and 64 kbps.
 3. Switch between them as often as you like, then lock in the one you think is the WAV.
 4. After 5 rounds, compare your score with the other players and with pure luck (25%), and share it as an image.
 
-Use headphones if you can. For a fair test, upload a lossless file: a WAV converted from an MP3 has already lost the detail you are listening for.
+Use headphones if you can. For a fair test, use a lossless file: a WAV converted from an MP3 has already lost the detail you are listening for.
 
 ### Keyboard shortcuts
 
@@ -27,16 +27,19 @@ Use headphones if you can. For a fair test, upload a lossless file: a WAV conver
 
 ## How it works
 
-- **Making the versions.** For an uploaded track, FFmpeg cuts a random clip for each round, encodes it to the three MP3 bitrates, then decodes them back to WAV. The built-in tracks are already encoded in `sample_mp3/`, so their rounds are cut instantly from all four versions.
-- **Keeping it blind.** All four files have the same format, the same size and a random name. A tiny layer of noise (±1 on the 16-bit scale) makes every file unique, so the browser's network tab doesn't reveal the answer.
-- **Avoiding waits.** Games on the built-in tracks are ready at once, however many people play. Rounds from uploaded tracks are prepared one at a time in the background, starting with the players who have no round ready. The browser loads the next round while you listen.
-- **Your uploads.** Uploaded tracks are only kept in temporary storage. Once a game has been idle for more than an hour, its files are deleted the next time someone starts a game.
+Everything happens in the player's browser. The site is a folder of static files, `site/`, with no build step.
 
-The backend is Python with Flask and NumPy. The frontend is plain HTML, CSS and JavaScript, with the Web Audio API for playback and no build step.
+- **Making the versions.** For the player's own track, a Web Worker cuts a random clip for each round, encodes it to the three MP3 bitrates with [LAME](https://lame.sourceforge.io), then decodes them with [mpg123](https://www.mpg123.de), both compiled to WebAssembly. The built-in tracks are already encoded in `site/static/sample_mp3/`, so their rounds are only decoded and cut.
+- **Any file size.** Only the clips being played are read from the file, so a long track takes no more memory than a short one.
+- **Avoiding waits.** The next round is prepared while you listen.
+- **Fair comparison.** The four versions are aligned to the sample and play at the same level.
+- **Your track stays with you.** It is never uploaded. A curious player could find the answers with the browser's developer tools.
+
+A small Python server (Flask) saves the answers and shows the statistics page. The game sends it a few hundred bytes per answer, and works without it: only the "All players" average is missing from the results.
 
 ## Run it locally
 
-You need Python 3 and [FFmpeg](https://ffmpeg.org/download.html), with `ffmpeg` and `ffprobe` available on your `PATH`.
+You need Python 3.
 
 ```bash
 git clone https://github.com/bilbozen/goldenearsonly.git
@@ -57,34 +60,47 @@ Every setting is an optional environment variable.
 | --- | --- |
 | `PORT` | Port used by `python app.py` (default: 8050) |
 | `SECRET_KEY` | Signs the session cookie. Without it, a new key is generated at each start |
-| `DATABASE_URL` | Postgres address, to keep results when the app restarts. Tables are created automatically |
+| `DATABASE_URL` | Postgres address, to keep results when the server restarts. Tables are created automatically |
 | `STATS_PASSWORD` | Turns on the private statistics page at `/stats` |
 
-With a database, the app stores the date of each game, which of the site's tracks was played, and each answer. It does not store player names, uploaded files or their file names.
+With a database, the server stores the date of each game, which of the site's tracks was played, and each answer. It does not store player names, the players' own tracks or their file names.
 
 ### Deployment
 
-The live site runs on [Render](https://render.com). To serve the app with Gunicorn:
+**The game** can go on any static host. On [Cloudflare Pages](https://developers.cloudflare.com/pages/), connect the repository, leave the build command empty and set the build output directory to `site`. `_headers` and `_redirects` are read by Cloudflare.
+
+**The results server** runs on [Render](https://render.com):
 
 ```bash
-gunicorn --workers 1 --threads 32 --timeout 120 --bind 0.0.0.0:8050 app:app
+gunicorn --workers 1 --threads 8 --bind 0.0.0.0:8050 app:app
 ```
 
-Keep a single worker: games in progress live in the memory of one process, so a second worker would not find them.
+Keep a single worker: the average of all players is counted in the memory of one process. Its address is set at the top of `site/static/js/results.js`. The server also serves the game itself, which is handy for local use.
 
 ### Adding a built-in track
 
-Put the WAV file in `static/sample_audio/`, add it to the list in `templates/index.html`, then run the app locally and open the home page: its MP3 versions are created in `sample_mp3/`. Commit both.
+Put the WAV file in `site/static/sample_audio/`, add it to the list in `site/index.html`, then create its MP3 versions with [FFmpeg](https://ffmpeg.org/download.html) and commit everything:
+
+```bash
+name="Artist - Title"
+mkdir -p "site/static/sample_mp3/$name"
+for q in 320k 128k 64k; do
+  ffmpeg -i "site/static/sample_audio/$name.wav" -ac 2 -ar 44100 -sample_fmt s16p -b:a $q "site/static/sample_mp3/$name/$q.mp3"
+done
+```
 
 ## Project structure
 
 | Path | Contents |
 | --- | --- |
-| `app.py` | Routes, audio processing and game logic |
+| `site/index.html` | The whole game: home, rounds and results |
+| `site/static/js/worker.js` | Audio processing |
+| `site/static/js/sources.js` | Reads clips from WAV, AIFF and FLAC files |
+| `site/static/js/` | The rest of the game logic, and the two codecs in `vendor/` |
+| `site/static/` | Styles, fonts, images, the three built-in tracks and their MP3 versions |
+| `app.py` | Receives the answers, shows the statistics page |
 | `storage.py` | Saves and reads results in Postgres |
-| `templates/` | Home, game, results and statistics pages |
-| `sample_mp3/` | MP3 versions of the built-in tracks |
-| `static/` | Styles, fonts, images and the three built-in tracks |
+| `templates/` | Statistics page |
 
 ## Credits
 
