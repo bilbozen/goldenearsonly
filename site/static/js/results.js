@@ -1,17 +1,14 @@
-// Page de résultats, image à partager, et envoi des réponses au serveur de statistiques.
+// Page de résultats, image à partager, et envoi des réponses (functions/api/answers.js).
 import { $, formatQ, icon, show } from "./page.js";
 
 // Adresse écrite sur l'image de score et dans le message partagé.
 const SITE = "goldenearsonly.fr";
-// Seul lien avec Render : quelques octets par réponse. Le jeu marche aussi sans.
-const API = ["localhost", "127.0.0.1"].includes(location.hostname) ? "" : "https://goldenearsonly.onrender.com";
 
 let latest = null; // dernier envoi, avec la moyenne des joueurs en réponse
 
 // Envoie toute la partie à chaque fois : une réponse perdue en route repart avec la suivante.
 export function report(game){
-  // texte simple : le navigateur n'a pas à demander d'abord la permission au serveur
-  latest = fetch(API + "/api/answers", { method: "POST", keepalive: true, body: JSON.stringify(game) })
+  latest = fetch("/api/answers", { method: "POST", keepalive: true, body: JSON.stringify(game) })
     .then(response => response.ok ? response.json() : null).catch(() => null);
 }
 
@@ -69,7 +66,7 @@ export function showResults(picks){
     return `<li class="${ok ? "ok" : "ko"}"><span>Round ${i + 1}</span><span class="tag">${icon(ok, 18)}${ok ? "Found the WAV" : "Picked " + formatQ(pick)}</span></li>`;
   }).join("");
   $("card").alt = `Score card: ${score} out of ${total}`;
-  // la moyenne n'apparaît que si le serveur répond
+  // la moyenne n'apparaît que si la base répond
   latest?.then(data => {
     if(!data?.total_rounds) return;
     $("average").textContent = Math.round(100 * data.total_score / data.total_rounds) + "%";

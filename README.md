@@ -35,47 +35,32 @@ Everything happens in the player's browser. The site is a folder of static files
 - **Fair comparison.** The four versions are aligned to the sample and play at the same level.
 - **Your track stays with you.** It is never uploaded. A curious player could find the answers with the browser's developer tools.
 
-A small Python server (Flask) saves the answers and shows the statistics page. The game sends it a few hundred bytes per answer, and works without it: only the "All players" average is missing from the results.
+Two small [Pages Functions](https://developers.cloudflare.com/pages/functions/) run next to the site, on the same address: one saves the answers in a [D1](https://developers.cloudflare.com/d1/) database, the other shows the private statistics page at `/stats`. The game sends a few hundred bytes per answer, and works without them: only the "All players" average is missing from the results.
 
 ## Run it locally
 
-You need Python 3.
+You need [Node.js](https://nodejs.org).
 
 ```bash
 git clone https://github.com/bilbozen/goldenearsonly.git
 cd goldenearsonly
-python3 -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-python app.py
+npx wrangler pages dev site --d1 DB --binding STATS_PASSWORD=test
 ```
 
-Then open http://localhost:8050.
+Then open http://localhost:8788. The database is a local file in `.wrangler/`.
 
-### Configuration
+## Deployment
 
-Every setting is an optional environment variable.
+The site runs on [Cloudflare Pages](https://developers.cloudflare.com/pages/). Connect the repository, leave the build command empty and set the build output directory to `site`. Then, in the project's settings:
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | Port used by `python app.py` (default: 8050) |
-| `SECRET_KEY` | Signs the session cookie. Without it, a new key is generated at each start |
-| `DATABASE_URL` | Postgres address, to keep results when the server restarts. Tables are created automatically |
-| `STATS_PASSWORD` | Turns on the private statistics page at `/stats` |
+| Setting | Name | Value |
+| --- | --- | --- |
+| Bindings, D1 database | `DB` | An empty D1 database. Tables are created automatically |
+| Variables and Secrets | `STATS_PASSWORD` | Password of the `/stats` page |
 
-With a database, the server stores the date of each game, which of the site's tracks was played, and each answer. It does not store player names, the players' own tracks or their file names.
+Both are optional, and need a new deployment to take effect.
 
-### Deployment
-
-**The game** can go on any static host. On [Cloudflare Pages](https://developers.cloudflare.com/pages/), connect the repository, leave the build command empty and set the build output directory to `site`. `_headers` and `_redirects` are read by Cloudflare.
-
-**The results server** runs on [Render](https://render.com):
-
-```bash
-gunicorn --workers 1 --threads 8 --bind 0.0.0.0:8050 app:app
-```
-
-Keep a single worker: the average of all players is counted in the memory of one process. Its address is set at the top of `site/static/js/results.js`. The server also serves the game itself, which is handy for local use.
+The database stores the date of each game, which of the site's tracks was played, and each answer. It does not store player names, the players' own tracks or their file names.
 
 ### Adding a built-in track
 
@@ -98,9 +83,8 @@ done
 | `site/static/js/sources.js` | Reads clips from WAV, AIFF and FLAC files |
 | `site/static/js/` | The rest of the game logic, and the two codecs in `vendor/` |
 | `site/static/` | Styles, fonts, images, the three built-in tracks and their MP3 versions |
-| `app.py` | Receives the answers, shows the statistics page |
-| `storage.py` | Saves and reads results in Postgres |
-| `templates/` | Statistics page |
+| `functions/` | Addresses answered by code: `/api/answers` and `/stats` |
+| `server/` | Database, login and statistics page used by `functions/` |
 
 ## Credits
 
