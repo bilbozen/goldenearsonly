@@ -87,6 +87,10 @@ export function statsPage(state, { status = 200, error, data } = {}){
   const [lead, text] = MESSAGES[state] ?? [];
   const body = state === "ready" ? charts(data) : state === "login" ? loginForm(error)
     : `\n  <p class="lead">${lead}</p>\n  <p class="rules">${text}</p>`;
+  return layout(body, { status, logout: !["no_password", "login"].includes(state), tip: state === "ready" });
+}
+
+export function layout(body, { status = 200, logout = true, tip = false } = {}){
   const html = `<!doctype html>
 <html lang="fr">
 <head>
@@ -101,9 +105,9 @@ export function statsPage(state, { status = 200, error, data } = {}){
 <main>
   <h1>Statistiques</h1>
 ${body}
-${["no_password", "login"].includes(state) ? "" : '  <form class="logout" method="post" action="/stats/logout"><button class="raised">Se déconnecter</button></form>'}
+${!logout ? "" : '  <form class="logout" method="post" action="/stats/logout"><button class="raised">Se déconnecter</button></form>'}
 </main>
-${state === "ready" ? `<div id="tip" hidden><strong></strong><span></span></div>\n<script>${SCRIPT}</script>` : ""}
+${tip ? `<div id="tip" hidden><strong></strong><span></span></div>\n<script>${SCRIPT}</script>` : ""}
 </body>
 </html>`;
   return new Response(html, { status, headers: {
