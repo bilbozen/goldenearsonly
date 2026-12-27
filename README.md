@@ -12,7 +12,7 @@ A blind listening test in the browser: find the uncompressed version of a track 
 
 1. Choose your own track (WAV, FLAC or AIFF) or pick one of the three on the site.
 2. Each round plays a 12-second clip in four versions, labelled A to D: the uncompressed WAV and MP3s at 320, 128 and 64 kbps.
-3. Switch between them as often as you like, then lock in the one you think is the WAV.
+3. Switch between them as often as you like. Once you have heard each version for the full length of the clip, in one go or several, lock in the one you think is the WAV.
 4. After 5 rounds, compare your score with the other players and with pure luck (25%), and share it as an image.
 
 Use headphones if you can. For a fair test, use a lossless file: a WAV converted from an MP3 has already lost the detail you are listening for.
@@ -23,7 +23,7 @@ Use headphones if you can. For a fair test, use a lossless file: a WAV converted
 | --- | --- |
 | `A` to `D`, or `1` to `4` | Listen to a version |
 | `Space` | Play or pause |
-| `Enter` | Lock in your answer, then go to the next round |
+| `Enter` | Lock in your answer once all four are heard, then go to the next round |
 
 ## How it works
 
