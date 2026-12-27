@@ -3,10 +3,10 @@ import { $, formatQ, icon, show } from "./page.js";
 import { makeRound } from "./audio.js";
 import { report, showResults } from "./results.js";
 
-const TOTAL=5, L="ABCD";
+const TOTAL=5, L="ABCD", MIN_LISTEN=5; // secondes à écouter par lettre avant de répondre
 let gain, amp, ctx, bufs=[], src, sel=0, playing=false, t0=0, pos=0, answered=false, busy=true, active=false;
 // versions : qualité de chaque lettre ; picks : qualités choisies ; next : manche suivante, en préparation
-// heard : secondes d'écoute de chaque lettre ; missing : lettres pas encore écoutées en entier
+// heard : secondes d'écoute de chaque lettre ; missing : lettres pas encore assez écoutées
 let heard=[0,0,0,0], missing=L;
 let game, versions=[], picks=[], verdictText="", next=null;
 // iPhone : sans ce réglage, le mode silencieux coupe le son du jeu (iOS 16.4 et plus)
@@ -28,7 +28,7 @@ function playIcon(){
 // encadré au-dessus des lettres : ce qu'on entend, puis quoi faire
 const help=(strong,text)=>$("help").firstElementChild.innerHTML=`<strong>${strong}</strong> ${text}`;
 const EACH="One clip, four qualities.";
-const FULL="Hear all four in full to unlock your answer.";
+const RULE=`Hear each letter for ${MIN_LISTEN} seconds to unlock your answer.`;
 try{ $("vol").value=localStorage.getItem("vol")??0.8 }catch(e){ $("vol").value=0.8 }
 $("vol").oninput=()=>{ if(gain) gain.gain.value=$("vol").value; try{localStorage.setItem("vol",$("vol").value)}catch(e){} };
 function updatePads(){
@@ -42,7 +42,7 @@ function updatePads(){
     help(`Now playing ${L[sel]}: ${formatQ(versions[sel])}.`,"Tap the other letters to hear the difference.");
   }
 }
-// La réponse se débloque quand chaque lettre a été écoutée pendant la durée de l'extrait,
+// La réponse se débloque quand chaque lettre a été écoutée MIN_LISTEN secondes,
 // en une ou plusieurs fois : on peut passer d'une lettre à l'autre sans rien perdre.
 function updateGo(){
   $("go").disabled=missing!=="";
@@ -51,12 +51,12 @@ function updateGo(){
 }
 function trackListening(){
   if(busy||answered) return;
-  const length=bufs[0].duration, pads=[...$("pads").children];
-  pads.forEach((b,i)=>b.style.setProperty("--heard",Math.min(1,listened(i)/length)));
-  const left=[...L].filter((_,i)=>listened(i)<length).join("");
+  const needed=Math.min(MIN_LISTEN,bufs[0].duration), pads=[...$("pads").children];
+  pads.forEach((b,i)=>b.style.setProperty("--heard",Math.min(1,listened(i)/needed)));
+  const left=[...L].filter((_,i)=>listened(i)<needed).join("");
   if(left===missing) return;
   missing=left; updateGo();
-  pads.forEach((b,i)=>{ if(!left.includes(L[i])) b.setAttribute("aria-label",`${L[i]}, heard in full`) });
+  pads.forEach((b,i)=>{ if(!left.includes(L[i])) b.setAttribute("aria-label",`${L[i]}, heard`) });
   if(!left) help("You've heard all four.","Keep comparing, or lock in the one you think is the WAV.");
 }
 // fondu de 15 ms : pas de "clic" au changement de version
@@ -78,7 +78,7 @@ function select(i){
   stop(); sel=i; start();
   updatePads();
   if(answered) return;
-  help(`You're hearing version ${L[i]}.`,missing?FULL:"Every other letter plays the same clip in a different quality.");
+  help(`You're hearing version ${L[i]}.`,missing?RULE:"Every other letter plays the same clip in a different quality.");
   updateGo();
 }
 function draw(){
@@ -126,7 +126,7 @@ function interrupted(){
 }
 async function load(ready){
   busy=true; stop(); pos=0; bufs=[]; answered=false; verdictText=""; heard=[0,0,0,0]; missing=L;
-  help(EACH,FULL); buildPads(false); dots();
+  help(EACH,RULE); buildPads(false); dots();
   $("play").disabled=true; updateGo(); $("go").classList.remove("next");
   const mine=game;
   try{
