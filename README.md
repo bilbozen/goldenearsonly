@@ -6,10 +6,7 @@ A blind listening test in the browser: find the uncompressed version of a track 
 
 ### [Play at goldenearsonly.fr](https://goldenearsonly.fr)
 
-[![Audiophile or Impostor? A blind listening test by A-Link](https://raw.githubusercontent.com/bilbozen/goldenearsonly/sans-render/site/static/preview.jpg)](https://goldenearsonly.fr)
-
-> [!NOTE]
-> This page describes the live site, whose code is on the [`sans-render`](https://github.com/bilbozen/goldenearsonly/tree/sans-render) branch. The `main` branch holds the earlier Python version, which did the same job on a server.
+[![Audiophile or Impostor? A blind listening test by A-Link](site/static/preview.jpg)](https://goldenearsonly.fr)
 
 ## How to play
 
@@ -120,24 +117,45 @@ The database stores the date of each game, which of the site's tracks was played
 You need [Node.js](https://nodejs.org). There is no build step.
 
 ```bash
-git clone --branch sans-render https://github.com/bilbozen/goldenearsonly.git
+git clone https://github.com/bilbozen/goldenearsonly.git
 cd goldenearsonly
 npx wrangler pages dev site --d1 DB --binding STATS_PASSWORD=test
 ```
 
-Then open http://localhost:8788.
+Then open http://localhost:8788. The database is a local file in `.wrangler/`.
 
-To deploy it or add a built-in track, see the [README of the `sans-render` branch](https://github.com/bilbozen/goldenearsonly/blob/sans-render/README.md#deployment).
+## Deployment
+
+The site runs on [Cloudflare Pages](https://developers.cloudflare.com/pages/). Connect the repository, leave the build command empty and set the build output directory to `site`. Then, in the project's settings:
+
+| Setting | Name | Value |
+| --- | --- | --- |
+| Bindings, D1 database | `DB` | An empty D1 database. Tables are created automatically |
+| Variables and Secrets | `STATS_PASSWORD` | Password of the `/stats` page |
+
+Both are optional, and need a new deployment to take effect.
+
+### Adding a built-in track
+
+Put the WAV file in `site/static/sample_audio/`, add it to the list in `site/index.html`, then create its MP3 versions with [FFmpeg](https://ffmpeg.org/download.html) and commit everything:
+
+```bash
+name="Artist - Title"
+mkdir -p "site/static/sample_mp3/$name"
+for q in 320k 128k 64k; do
+  ffmpeg -i "site/static/sample_audio/$name.wav" -ac 2 -ar 44100 -sample_fmt s16p -b:a $q "site/static/sample_mp3/$name/$q.mp3"
+done
+```
 
 ## Where to look in the code
 
 | File | Contents |
 | --- | --- |
-| [`worker.js`](https://github.com/bilbozen/goldenearsonly/blob/sans-render/site/static/js/worker.js) | Sample rate conversion, MP3 encoding and decoding, timing and volume corrections |
-| [`sources.js`](https://github.com/bilbozen/goldenearsonly/blob/sans-render/site/static/js/sources.js) | Reads clips from WAV, AIFF and FLAC files |
-| [`game.js`](https://github.com/bilbozen/goldenearsonly/blob/sans-render/site/static/js/game.js) | Rounds, playback and the 5-second listening rule |
-| [`vendor/`](https://github.com/bilbozen/goldenearsonly/tree/sans-render/site/static/js/vendor) | LAME and mpg123, compiled to WebAssembly |
-| [`functions/`](https://github.com/bilbozen/goldenearsonly/tree/sans-render/functions) and [`server/`](https://github.com/bilbozen/goldenearsonly/tree/sans-render/server) | Saved answers and statistics page |
+| [`worker.js`](site/static/js/worker.js) | Sample rate conversion, MP3 encoding and decoding, timing and volume corrections |
+| [`sources.js`](site/static/js/sources.js) | Reads clips from WAV, AIFF and FLAC files |
+| [`game.js`](site/static/js/game.js) | Rounds, playback and the 5-second listening rule |
+| [`vendor/`](site/static/js/vendor) | LAME and mpg123, compiled to WebAssembly |
+| [`functions/`](functions) and [`server/`](server) | Saved answers and statistics page |
 
 ## Credits
 
