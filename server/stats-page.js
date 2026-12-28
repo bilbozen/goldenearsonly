@@ -90,7 +90,7 @@ export function statsPage(state, { status = 200, error, data } = {}){
   return layout(body, { status, logout: !["no_password", "login"].includes(state), tip: state === "ready" });
 }
 
-export function layout(body, { status = 200, logout = true, tip = false } = {}){
+function layout(body, { status = 200, logout = true, tip = false } = {}){
   const html = `<!doctype html>
 <html lang="fr">
 <head>
