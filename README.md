@@ -126,7 +126,7 @@ Then open http://localhost:8788. The database is a local file in `.wrangler/`.
 
 ## Deployment
 
-The site runs on [Cloudflare Pages](https://developers.cloudflare.com/pages/). Connect the repository, leave the build command empty and set the build output directory to `site`. Then, in the project's settings:
+The site runs on [Cloudflare Pages](https://developers.cloudflare.com/pages/). Connect the repository, choose `main` as the production branch, leave the build command empty and set the build output directory to `site`. Then, in the project's settings:
 
 | Setting | Name | Value |
 | --- | --- | --- |
